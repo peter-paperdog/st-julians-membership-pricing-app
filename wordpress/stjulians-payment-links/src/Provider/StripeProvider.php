@@ -129,10 +129,8 @@ final class StripeProvider implements Provider
         if (($session['payment_status'] ?? '') !== 'paid') {
             return null;
         }
-        $reference = (string) ($session['payment_intent'] ?? $session['id'] ?? '');
-        if (is_array($session['payment_intent'] ?? null)) {
-            $reference = (string) $session['payment_intent']['id'];
-        }
+        $intent = $session['payment_intent'] ?? null;
+        $reference = (string) (is_array($intent) ? ($intent['id'] ?? '') : ($intent ?? $session['id'] ?? ''));
         return new PaymentResult(
             $reference,
             (int) ($session['amount_total'] ?? -1),

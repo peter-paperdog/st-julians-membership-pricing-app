@@ -17,11 +17,6 @@ final class SandboxCheckout
     {
     }
 
-    public function register(): void
-    {
-        add_action('template_redirect', [$this, 'maybeRender'], 0);
-    }
-
     public function maybeRender(): void
     {
         if (!isset($_GET['stj_sandbox_checkout'])) {

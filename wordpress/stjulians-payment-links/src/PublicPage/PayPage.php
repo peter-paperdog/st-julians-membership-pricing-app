@@ -19,11 +19,6 @@ final class PayPage
     {
     }
 
-    public function register(): void
-    {
-        add_action('template_redirect', [$this, 'maybeRender'], 0);
-    }
-
     public function maybeRender(): void
     {
         if (!isset($_GET['stj_pay'])) {
@@ -63,8 +58,8 @@ HTML;
         switch ($r->status) {
             case PaymentRequest::STATUS_ACTIVE:
                 $go = esc_url(add_query_arg(['stj_pay' => $r->pay_token, 'go' => '1'], home_url('/')));
-                $sandbox = $r->provider === 'sandbox' ? '<div class="banner">Test environment – no real payment will be taken.</div>' : '';
-                return "{$sandbox}<h1>Payment request</h1>{$details}<a class=\"button\" href=\"{$go}\" rel=\"noreferrer\">Pay {$amount} securely</a>"
+                $test = $r->provider_mode !== 'live' ? '<div class="banner">Test mode – no real payment will be taken.' . ($r->provider === 'stripe' ? ' Use a Stripe test card such as 4242 4242 4242 4242.' : '') . '</div>' : '';
+                return "{$test}<h1>Payment request</h1>{$details}<a class=\"button\" href=\"{$go}\" rel=\"noreferrer\">Pay {$amount} securely</a>"
                     . '<p class="note">You will be taken to our payment provider\'s secure page to pay by card. The club never sees or stores your card details. This link can be used for one payment only.</p>';
             case PaymentRequest::STATUS_PAID:
                 return "<h1>Payment received</h1>{$details}<p class=\"status\">Thank you. This payment has been received, so there is nothing more to pay.</p>";

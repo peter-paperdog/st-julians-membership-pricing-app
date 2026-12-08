@@ -14,7 +14,8 @@ The repo holds two separate projects:
 
 - `npm start`: dev server on http://localhost:4200 (pricing app)
 - `npm run build:staff` / `npm run watch:staff`: build the staff app into `wordpress/stjulians-payment-links/admin-app/browser/` (gitignored, unhashed `main.js`/`polyfills.js`/`styles.css`, which `AdminPage.php` loads by name)
-- `npm test`: Karma/Jasmine. To run one spec, pass `--include`, e.g. `npx ng test --include src/app/services/distance.service.spec.ts --watch=false`
+- `npm run test:staff`: the staff app's specs (Karma, ChromeHeadless, single run)
+- `npm test`: Karma/Jasmine for the pricing app. To run one spec, pass `--include`, e.g. `npx ng test --include src/app/services/distance.service.spec.ts --watch=false`
 - `npm run build`: production build into `docs/` with base href `/st-julians-membership-pricing-app/`, for GitHub Pages. `angular-cli-ghpages` is set up as the `deploy` target. Plain `ng build` writes to `dist/` instead.
 - Production budgets: a component stylesheet over 4kb fails the build (over 2kb gives a warning).
 

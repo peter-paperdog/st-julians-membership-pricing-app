@@ -25,8 +25,16 @@ final class RequestsController
 {
     public const NS = 'stj-payment-links/v1';
 
-    public function __construct(private PaymentRequestService $service)
+    /**
+     * @param PaymentRequestService|null $service Null: use the shared Plugin::service() at request time.
+     */
+    public function __construct(private ?PaymentRequestService $service = null)
     {
+    }
+
+    private function service(): PaymentRequestService
+    {
+        return $this->service ?? Plugin::service();
     }
 
     public function register(): void
@@ -57,8 +65,8 @@ final class RequestsController
 
     public function config(): WP_REST_Response
     {
-        $provider = $this->service->provider();
-        return new WP_REST_Response([
+        $provider = $this->service()->provider();
+        return self::noStore(new WP_REST_Response([
             'club_name' => Plugin::clubName(),
             'provider' => $provider ? ['id' => $provider->id(), 'label' => $provider->label(), 'mode' => $provider->mode()] : null,
             'provider_error' => $provider ? null : ProviderFactory::configError(),
@@ -67,7 +75,7 @@ final class RequestsController
             'max_amount_pence' => Money::maxPence(),
             'can_manage' => current_user_can(CAP_MANAGE),
             'can_send_email' => current_user_can(CAP_MANAGE),
-        ]);
+        ]));
     }
 
     /** @return WP_REST_Response */
@@ -75,24 +83,24 @@ final class RequestsController
     {
         $page = max(1, (int) $request->get_param('page'));
         $perPage = 25;
-        $result = $this->service->repository()->search([
+        $result = $this->service()->repository()->search([
             'status' => in_array($request->get_param('status'), [...PaymentRequest::OPEN_STATUSES, 'paid', 'cancelled'], true) ? (string) $request->get_param('status') : '',
             'search' => sanitize_text_field((string) $request->get_param('search')),
             'limit' => $perPage,
             'offset' => ($page - 1) * $perPage,
         ]);
-        return new WP_REST_Response([
+        return self::noStore(new WP_REST_Response([
             'items' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $result['items']),
             'total' => $result['total'],
             'page' => $page,
             'per_page' => $perPage,
-        ]);
+        ]));
     }
 
     /** @return WP_REST_Response|WP_Error */
     public function preview(WP_REST_Request $request)
     {
-        return $this->handle(fn () => $this->service->preview(self::input($request), get_current_user_id()));
+        return $this->handle(fn () => $this->service()->preview(self::input($request), get_current_user_id()));
     }
 
     /** @return WP_REST_Response|WP_Error */
@@ -102,7 +110,7 @@ final class RequestsController
             $input = self::input($request);
             $input['idempotency_key'] = (string) $request->get_param('idempotency_key');
             $input['replace_request_ids'] = (array) ($request->get_param('replace_request_ids') ?? []);
-            return $this->detail($this->service->create($input, get_current_user_id()));
+            return $this->detail($this->service()->create($input, get_current_user_id()));
         });
     }
 
@@ -110,7 +118,7 @@ final class RequestsController
     public function get(WP_REST_Request $request)
     {
         return $this->handle(function () use ($request) {
-            $r = $this->service->repository()->find((int) $request['id']);
+            $r = $this->service()->repository()->find((int) $request['id']);
             if (!$r) {
                 throw new ServiceException('not_found', 'Payment request not found.', 404);
             }
@@ -127,13 +135,13 @@ final class RequestsController
         return $this->handle(function () use ($action, $id, $user) {
             switch ($action) {
                 case 'cancel':
-                    return $this->detail($this->service->cancel($id, $user));
+                    return $this->detail($this->service()->cancel($id, $user));
                 case 'retry':
-                    return $this->detail($this->service->retry($id, $user));
+                    return $this->detail($this->service()->retry($id, $user));
                 case 'refresh':
-                    return $this->detail($this->service->refreshStatus($id, $user));
+                    return $this->detail($this->service()->refreshStatus($id, $user));
                 default:
-                    return $this->detail($this->service->sendEmail($id, $user));
+                    return $this->detail($this->service()->sendEmail($id, $user));
             }
         });
     }
@@ -142,7 +150,7 @@ final class RequestsController
     private function detail(PaymentRequest $r): array
     {
         $data = $r->toArray();
-        $data['events'] = $this->service->repository()->events($r->id);
+        $data['events'] = $this->service()->repository()->events($r->id);
         if ($r->status === PaymentRequest::STATUS_ACTIVE) {
             $mail = EmailTemplate::build($r);
             $data['email_subject'] = $mail['subject'];
@@ -167,12 +175,16 @@ final class RequestsController
     private function handle(callable $fn)
     {
         try {
-            $result = $fn();
-            $response = new WP_REST_Response($result);
-            $response->header('Cache-Control', 'no-store');
-            return $response;
+            return self::noStore(new WP_REST_Response($fn()));
         } catch (ServiceException $e) {
             return new WP_Error($e->errorCode(), $e->getMessage(), ['status' => $e->httpStatus()] + $e->data());
         }
+    }
+
+    /** Responses carry member references and emails: never let a browser or proxy cache them. */
+    private static function noStore(WP_REST_Response $response): WP_REST_Response
+    {
+        $response->header('Cache-Control', 'no-store');
+        return $response;
     }
 }

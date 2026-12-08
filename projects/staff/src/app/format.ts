@@ -34,6 +34,8 @@ const EVENT_LABELS: Record<string, string> = {
   deactivate_after_payment_failed: 'Could not deactivate the link after payment',
   email_sent: 'Email sent',
   email_failed: 'Email could not be sent',
+  checkout_completed_unpaid: 'Checkout completed, payment still processing',
+  mode_mismatch: 'Ignored a provider notice from the wrong mode (test/live)',
 };
 
 export function eventLabel(event: string): string {
@@ -43,5 +45,5 @@ export function eventLabel(event: string): string {
 /** Events that need a person to act on them. */
 export function isWarningEvent(event: string): boolean {
   return ['paid_after_cancel', 'payment_mismatch', 'duplicate_payment', 'create_failed', 'replace_failed',
-    'email_failed', 'deactivate_after_payment_failed', 'create_unconfirmed'].includes(event);
+    'email_failed', 'deactivate_after_payment_failed', 'create_unconfirmed', 'mode_mismatch'].includes(event);
 }

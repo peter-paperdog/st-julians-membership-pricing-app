@@ -8,7 +8,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "build:staff": "ng build staff",
-    "watch:staff": "ng build staff --watch --configuration development"
+    "watch:staff": "ng build staff --watch --configuration development",
+    "test:staff": "ng test staff --watch=false --browsers=ChromeHeadless"
   },
   "private": true,
   "dependencies": {

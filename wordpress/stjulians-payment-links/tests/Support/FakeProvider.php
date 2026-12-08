@@ -27,6 +27,7 @@ final class FakeProvider implements Provider
     /** @var array<int, array{0: string, 1: bool, 2: bool}> queued [message, definitive, linkCreatedAnyway] */
     public array $failNextCreate = [];
     public bool $failDeactivate = false;
+    public bool $failFetch = false;
     public bool $safeToRepeat = true;
 
     public function id(): string
@@ -69,6 +70,9 @@ final class FakeProvider implements Provider
 
     public function fetchPayment(PaymentRequest $request): ?PaymentResult
     {
+        if ($this->failFetch) {
+            throw new ProviderException('Provider unreachable', false);
+        }
         return $this->payments[(string) $request->provider_link_id] ?? null;
     }
 

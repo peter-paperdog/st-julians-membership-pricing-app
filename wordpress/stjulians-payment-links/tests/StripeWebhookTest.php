@@ -5,6 +5,7 @@ namespace StJulians\PaymentLinks\Tests;
 use StJulians\PaymentLinks\PaymentRequest;
 use StJulians\PaymentLinks\Rest\StripeWebhookController;
 use StJulians\PaymentLinks\Tests\Support\TestCase;
+use WP_REST_Response;
 
 final class StripeWebhookTest extends TestCase
 {
@@ -66,12 +67,113 @@ final class StripeWebhookTest extends TestCase
         $this->assertSame(1, count(array_keys($events, 'paid', true)));
     }
 
-    private static function event(string $id, ?string $linkId, int $amount): string
+    public function testAsyncPaymentSucceededMarksPaid(): void
     {
+        $r = $this->stripeRequest();
+        $res = $this->post(self::event('evt_async_1', $r->provider_link_id, 92500, ['type' => 'checkout.session.async_payment_succeeded']));
+        $this->assertSame(200, $res->get_status());
+        $this->assertSame(PaymentRequest::STATUS_PAID, $this->service->repository()->find($r->id)->status);
+    }
+
+    public function testCompletedButUnpaidSessionWaitsForTheNextEvent(): void
+    {
+        $r = $this->stripeRequest();
+        $res = $this->post(self::event('evt_unpaid', $r->provider_link_id, 92500, ['payment_status' => 'unpaid']));
+        $this->assertSame(200, $res->get_status());
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->repository()->find($r->id)->status);
+        $this->assertContains('checkout_completed_unpaid', $this->eventNames($r->id));
+    }
+
+    public function testWrongAmountOrCurrencyIsFlaggedNotPaid(): void
+    {
+        $r = $this->stripeRequest();
+        $this->post(self::event('evt_short', $r->provider_link_id, 100));
+        $this->post(self::event('evt_eur', $r->provider_link_id, 92500, ['currency' => 'eur']));
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->repository()->find($r->id)->status);
+        $this->assertSame(2, count(array_keys($this->eventNames($r->id), 'payment_mismatch', true)));
+    }
+
+    public function testLiveEventNeverSettlesATestRequest(): void
+    {
+        $r = $this->stripeRequest();
+        $res = $this->post(self::event('evt_live', $r->provider_link_id, 92500, [], true));
+        $this->assertSame(200, $res->get_status());
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->repository()->find($r->id)->status);
+        $this->assertContains('mode_mismatch', $this->eventNames($r->id));
+    }
+
+    public function testUnknownLinksAndOtherEventTypesAreAcknowledgedAndIgnored(): void
+    {
+        $r = $this->stripeRequest();
+        foreach ([
+            self::event('evt_other_link', 'plink_not_ours', 92500),
+            self::event('evt_no_link', null, 92500),
+            self::event('evt_expired', $r->provider_link_id, 92500, ['type' => 'checkout.session.expired']),
+        ] as $body) {
+            $this->assertSame(200, $this->post($body)->get_status());
+        }
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->repository()->find($r->id)->status);
+        $this->assertSame(['created', 'link_created'], $this->eventNames($r->id));
+    }
+
+    public function testSignedButMalformedPayloadIsRejected(): void
+    {
+        $this->defineSecret();
+        $res = $this->post('{"no":"id"}');
+        $this->assertInstanceOf(\WP_Error::class, $res);
+        $this->assertSame('invalid_payload', $res->get_error_code());
+    }
+
+    public function testRequestsFromAnotherProviderAreNotMatched(): void
+    {
+        // The FakeProvider stores requests as provider "fake": a Stripe event must not touch them.
+        $this->defineSecret();
+        $r = $this->service->create(self::form(), $this->staff);
+        $this->post(self::event('evt_fake', $r->provider_link_id, 92500));
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->repository()->find($r->id)->status);
+    }
+
+    private function defineSecret(): void
+    {
+        if (!defined('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET')) {
+            define('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET', self::SECRET);
+        }
+    }
+
+    private function stripeRequest(): PaymentRequest
+    {
+        $this->defineSecret();
+        $r = $this->service->create(self::form(), $this->staff);
+        global $wpdb;
+        $wpdb->update($wpdb->prefix . 'stj_payment_requests', ['provider' => 'stripe'], ['id' => $r->id]);
+        return $this->service->repository()->find($r->id);
+    }
+
+    /** @return WP_REST_Response|\WP_Error */
+    private function post(string $body)
+    {
+        $req = new \WP_REST_Request('POST', '/stj-payment-links/v1/webhooks/stripe');
+        $req->set_body($body);
+        $req->set_header('stripe-signature', self::sign($body, time()));
+        return (new StripeWebhookController($this->service))->handle($req);
+    }
+
+    /** @return string[] */
+    private function eventNames(int $id): array
+    {
+        return array_column($this->service->repository()->events($id), 'event');
+    }
+
+    /** @param array<string, mixed> $overrides type and session fields */
+    private static function event(string $id, ?string $linkId, int $amount, array $overrides = [], bool $live = false): string
+    {
+        $type = $overrides['type'] ?? 'checkout.session.completed';
+        unset($overrides['type']);
         return (string) wp_json_encode([
             'id' => $id,
-            'type' => 'checkout.session.completed',
-            'data' => ['object' => [
+            'type' => $type,
+            'livemode' => $live,
+            'data' => ['object' => $overrides + [
                 'id' => 'cs_test_1', 'object' => 'checkout.session', 'payment_link' => $linkId,
                 'payment_status' => 'paid', 'payment_intent' => 'pi_webhook', 'amount_total' => $amount, 'currency' => 'gbp',
             ]],

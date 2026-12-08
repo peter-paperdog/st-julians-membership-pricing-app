@@ -3,6 +3,7 @@
 namespace StJulians\PaymentLinks\Rest;
 
 use StJulians\PaymentLinks\PaymentRequestService;
+use StJulians\PaymentLinks\Plugin;
 use StJulians\PaymentLinks\Provider\StripeProvider;
 use WP_Error;
 use WP_REST_Request;
@@ -20,8 +21,16 @@ final class StripeWebhookController
 {
     public const TOLERANCE_SECONDS = 300;
 
-    public function __construct(private PaymentRequestService $service)
+    /**
+     * @param PaymentRequestService|null $service Null: use the shared Plugin::service() at request time.
+     */
+    public function __construct(private ?PaymentRequestService $service = null)
     {
+    }
+
+    private function service(): PaymentRequestService
+    {
+        return $this->service ?? Plugin::service();
     }
 
     public function register(): void
@@ -53,20 +62,30 @@ final class StripeWebhookController
 
         $session = $event['data']['object'] ?? [];
         $linkId = is_string($session['payment_link'] ?? null) ? $session['payment_link'] : null;
-        $request = $linkId ? $this->service->findByProviderLink('stripe', $linkId) : null;
+        $request = $linkId ? $this->service()->findByProviderLink('stripe', $linkId) : null;
         if (!$request) {
             // Not one of ours (other Stripe usage on the account).
+            return new WP_REST_Response(['received' => true]);
+        }
+
+        // A test-mode event must never settle a live request, or the other way round.
+        $eventIsLive = (bool) ($event['livemode'] ?? false);
+        if ($eventIsLive !== ($request->provider_mode === 'live')) {
+            $this->service()->repository()->addEvent($request->id, 'mode_mismatch', null, [
+                'event_mode' => $eventIsLive ? 'live' : 'test',
+                'request_mode' => $request->provider_mode,
+            ], (string) $event['id']);
             return new WP_REST_Response(['received' => true]);
         }
 
         $payment = StripeProvider::paymentFromSession($session);
         if (!$payment) {
             // e.g. completed but payment still processing (async methods): wait for the next event.
-            $this->service->repository()->addEvent($request->id, 'checkout_completed_unpaid', null, ['session' => (string) ($session['id'] ?? '')], (string) $event['id']);
+            $this->service()->repository()->addEvent($request->id, 'checkout_completed_unpaid', null, ['session' => (string) ($session['id'] ?? '')], (string) $event['id']);
             return new WP_REST_Response(['received' => true]);
         }
 
-        $this->service->recordPayment($request, $payment, 'stripe_webhook', (string) $event['id']);
+        $this->service()->recordPayment($request, $payment, 'stripe_webhook', (string) $event['id']);
         return new WP_REST_Response(['received' => true]);
     }
 

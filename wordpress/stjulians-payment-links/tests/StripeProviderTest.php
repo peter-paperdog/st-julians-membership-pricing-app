@@ -119,6 +119,44 @@ final class StripeProviderTest extends TestCase
         $this->assertSame('GBP', $payment->currency);
     }
 
+    public function testReadsPaymentsFromSessionVariants(): void
+    {
+        $this->assertNull(StripeProvider::paymentFromSession(['payment_status' => 'unpaid', 'amount_total' => 100, 'currency' => 'gbp']));
+        $this->assertNull(StripeProvider::paymentFromSession(['payment_status' => 'no_payment_required', 'amount_total' => 0, 'currency' => 'gbp']));
+        $expanded = StripeProvider::paymentFromSession(['id' => 'cs_1', 'payment_status' => 'paid', 'payment_intent' => ['id' => 'pi_obj'], 'amount_total' => 100, 'currency' => 'gbp']);
+        $this->assertSame('pi_obj', $expanded->reference);
+        $noIntent = StripeProvider::paymentFromSession(['id' => 'cs_2', 'payment_status' => 'paid', 'amount_total' => 100, 'currency' => 'gbp']);
+        $this->assertSame('cs_2', $noIntent->reference);
+        $noAmount = StripeProvider::paymentFromSession(['id' => 'cs_3', 'payment_status' => 'paid', 'currency' => 'gbp']);
+        $this->assertSame(-1, $noAmount->amountPence, 'a missing amount must never match a request');
+    }
+
+    public function testUnexpectedSuccessResponsesAreNotTreatedAsDefinitive(): void
+    {
+        foreach ([
+            [['status' => 200, 'body' => '{"id":"price_1"}'], ['status' => 200, 'body' => '{"id":"plink_1"}']],
+            [['status' => 200, 'body' => 'not json']],
+        ] as $responses) {
+            $this->calls = [];
+            $this->responses = $responses;
+            try {
+                $this->stripe()->createLink($this->request());
+                $this->fail('Expected exception');
+            } catch (ProviderException $e) {
+                $this->assertFalse($e->isDefinitive(), 'outcome unknown: a retry must repeat the same idempotency key');
+            }
+        }
+    }
+
+    public function testNetworkErrorsFromTheTransportPropagate(): void
+    {
+        $stripe = new StripeProvider('sk_test_FAKEKEYFORUNITTESTS', static function () {
+            throw new ProviderException('Could not reach Stripe: timeout', false);
+        });
+        $this->expectException(ProviderException::class);
+        $stripe->createLink($this->request());
+    }
+
     public function testKeyModeAndLiveKeyGuard(): void
     {
         $this->assertSame('test', StripeProvider::keyMode('sk_test_x'));

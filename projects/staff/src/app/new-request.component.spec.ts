@@ -1,0 +1,110 @@
+import {ComponentFixture, TestBed} from '@angular/core/testing';
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {NewRequestComponent} from './new-request.component';
+import {CONFIG, installBootConfig, preview, request} from './testing';
+
+describe('NewRequestComponent', () => {
+  let fixture: ComponentFixture<NewRequestComponent>;
+  let component: NewRequestComponent;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    installBootConfig();
+    TestBed.configureTestingModule({
+      imports: [NewRequestComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    fixture = TestBed.createComponent(NewRequestComponent);
+    component = fixture.componentInstance;
+    component.config = CONFIG;
+    fixture.detectChanges();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  function fill(type = 'booking_deposit'): void {
+    component.form = {request_type: type, member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true};
+  }
+
+  function createButton(): HTMLButtonElement {
+    return Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(b => b.textContent!.includes('Create payment link'))!;
+  }
+
+  it('drops the secretary approval for types that do not need it', () => {
+    fill('booking_deposit');
+    component.review();
+    const req = http.expectOne(r => r.url.endsWith('/requests/preview'));
+    expect(req.request.body.secretary_approved).toBeFalse();
+    req.flush(preview());
+  });
+
+  it('shows field errors from the server next to the form', () => {
+    fill();
+    component.review();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush(
+      {code: 'invalid_request', message: 'Please correct the highlighted fields.', data: {status: 422, fields: {amount: 'Enter an amount in pounds'}}},
+      {status: 422, statusText: 'Unprocessable'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Enter an amount in pounds');
+    expect(component.preview()).toBeNull();
+  });
+
+  it('needs explicit confirmation before replacing an open request', () => {
+    fill();
+    component.review();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush(preview({open_requests: [request({id: 4})]}));
+    fixture.detectChanges();
+    expect(createButton().disabled).toBeTrue();
+
+    component.confirmReplace = true;
+    fixture.detectChanges();
+    expect(createButton().disabled).toBeFalse();
+
+    let created: number | undefined;
+    component.created.subscribe(id => created = id);
+    createButton().click();
+    const req = http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST');
+    expect(req.request.body.replace_request_ids).toEqual([4]);
+    expect(req.request.body.idempotency_key).toBe(preview().idempotency_key);
+    req.flush({...request({id: 9}), events: []});
+    expect(created).toBe(9);
+  });
+
+  it('needs a duplicate check when the reference was paid recently', () => {
+    fill();
+    component.review();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush(preview({recently_paid: [request({status: 'paid'})]}));
+    fixture.detectChanges();
+    expect(createButton().disabled).toBeTrue();
+    component.confirmDuplicate = true;
+    fixture.detectChanges();
+    expect(createButton().disabled).toBeFalse();
+  });
+
+  it('goes back to the form when the situation changed since the preview', () => {
+    fill();
+    component.review();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush(preview());
+    component.create(component.preview()!);
+    http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST').flush(
+      {code: 'open_request_exists', message: 'BK/1 already has an open payment request.', data: {status: 409}},
+      {status: 409, statusText: 'Conflict'});
+    expect(component.preview()).toBeNull();
+    expect(component.error()?.code).toBe('open_request_exists');
+  });
+
+  it('keeps the preview for errors a retry can fix', () => {
+    fill();
+    component.review();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush(preview());
+    component.create(component.preview()!);
+    http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST').flush(
+      {code: 'no_provider', message: 'No payment provider is configured.', data: {status: 503}},
+      {status: 503, statusText: 'Unavailable'});
+    expect(component.preview()).not.toBeNull();
+    expect(component.busy()).toBeFalse();
+  });
+});

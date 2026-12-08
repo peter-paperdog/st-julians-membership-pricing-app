@@ -46,22 +46,28 @@ final class Plugin
         }
 
         add_action('rest_api_init', static function (): void {
-            (new RequestsController(self::service()))->register();
-            (new StripeWebhookController(self::service()))->register();
+            (new RequestsController())->register();
+            (new StripeWebhookController())->register();
         });
 
         add_action(self::RETENTION_HOOK, static function (): void {
             self::service()->repository()->purgeEmails(self::emailRetentionDays());
         });
 
-        (new PayPage(self::service()))->register();
+        // Build the service (and read the STJ_PAYLINKS_* constants) only when a request needs it, not here:
+        // plugins_loaded runs inside wp-settings.php, before any lines placed after it in wp-config.php.
+        add_action('template_redirect', static function (): void {
+            (new PayPage(self::service()))->maybeRender();
+        }, 0);
 
         if (is_admin()) {
             (new AdminPage())->register();
         }
 
         if (ProviderFactory::configuredProviderId() === 'sandbox') {
-            (new SandboxCheckout(self::service()))->register();
+            add_action('template_redirect', static function (): void {
+                (new SandboxCheckout(self::service()))->maybeRender();
+            }, 0);
         }
     }
 

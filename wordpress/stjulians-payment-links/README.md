@@ -30,6 +30,8 @@ provider's page (Stripe Payment Links); the club site never sees card details.
 
 ### wp-config.php
 
+Put these lines above `/* That's all, stop editing! */`, like any other constant. (The plugin reads them only when a request needs them, so lines placed after `require_once ABSPATH . 'wp-settings.php';` also work, but WordPress's convention is above that line.)
+
 ```php
 define('STJ_PAYLINKS_PROVIDER', 'stripe');
 define('STJ_PAYLINKS_STRIPE_SECRET_KEY', 'rk_test_…');   // restricted key preferred; sk_test_… also works
