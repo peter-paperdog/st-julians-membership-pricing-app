@@ -67,6 +67,12 @@ final class StripeProviderTest extends TestCase
         $this->assertSame('stj:0f4a1c9e-1111-4222-8333-944455556666:1:link', $plink['headers']['Idempotency-Key']);
         $this->assertSame('Bearer sk_test_FAKEKEYFORUNITTESTS', $plink['headers']['Authorization']);
 
+        // After paying, Stripe sends the member back to the club's own page, which confirms the payment.
+        $this->assertSame('redirect', $plink['params']['after_completion']['type']);
+        $this->assertStringContainsString('stj_pay=', $plink['params']['after_completion']['redirect']['url']);
+        $this->assertStringContainsString('done=1', $plink['params']['after_completion']['redirect']['url']);
+        $this->assertStringContainsString('STJ-261208-ABCDE', $plink['params']['custom_text']['submit']['message']);
+
         // Personal data stays out of Stripe metadata.
         $this->assertStringNotContainsString('member@example.test', wp_json_encode($this->calls));
     }

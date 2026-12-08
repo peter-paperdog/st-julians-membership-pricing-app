@@ -321,6 +321,87 @@ final class Repository
         return $out;
     }
 
+    /**
+     * Requests that are stuck: link creation failed or unconfirmed, or an active link past its expiry.
+     *
+     * @return PaymentRequest[]
+     */
+    public function findStuck(string $mode, int $limit = 20): array
+    {
+        global $wpdb;
+        $now = self::now();
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE provider_mode = %s AND (status = 'failed'"
+            . " OR (status = 'creating' AND (locked_until IS NULL OR locked_until <= %s))"
+            . " OR (status = 'active' AND expires_at IS NOT NULL AND expires_at <= %s)) ORDER BY updated_at DESC LIMIT %d",
+            $mode,
+            $now,
+            $now,
+            $limit
+        ));
+        return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
+    }
+
+    /**
+     * The latest of each given event per request since $sinceUtc.
+     *
+     * @param string[] $events
+     * @return object[] request_id, event, created_at
+     */
+    public function recentEvents(array $events, string $sinceUtc, string $mode, int $limit = 20): array
+    {
+        global $wpdb;
+        $in = implode(',', array_fill(0, count($events), '%s'));
+        return $wpdb->get_results($wpdb->prepare(
+            'SELECT e.request_id, e.event, MAX(e.created_at) AS created_at FROM ' . Schema::eventsTable() . ' e JOIN ' . Schema::requestsTable()
+            . " r ON r.id = e.request_id WHERE e.event IN ({$in}) AND e.created_at >= %s AND r.provider_mode = %s"
+            . ' GROUP BY e.request_id, e.event ORDER BY created_at DESC LIMIT %d',
+            array_merge($events, [$sinceUtc, $mode, $limit])
+        )) ?: [];
+    }
+
+    /**
+     * Refunds still not confirmed by the provider a few minutes after they were started.
+     *
+     * @return object[] request_id, amount_pence, status, updated_at
+     */
+    public function stuckRefunds(string $mode, int $olderThanSeconds = 300): array
+    {
+        global $wpdb;
+        return $wpdb->get_results($wpdb->prepare(
+            'SELECT f.request_id, f.amount_pence, f.status, f.updated_at FROM ' . Schema::refundsTable() . ' f JOIN ' . Schema::requestsTable()
+            . " r ON r.id = f.request_id WHERE f.status IN ('requested','unconfirmed') AND f.updated_at <= %s AND r.provider_mode = %s ORDER BY f.updated_at DESC LIMIT 20",
+            self::now(-$olderThanSeconds),
+            $mode
+        )) ?: [];
+    }
+
+    /** @return PaymentRequest[] Active links that expire within $seconds, soonest first. */
+    public function findExpiringSoon(string $mode, int $seconds, int $limit = 10): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE status = 'active' AND provider_mode = %s AND expires_at > %s AND expires_at <= %s ORDER BY expires_at LIMIT %d",
+            $mode,
+            self::now(),
+            self::now($seconds),
+            $limit
+        ));
+        return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
+    }
+
+    /** @return PaymentRequest[] The latest payments, newest first. */
+    public function findRecentlyPaid(string $mode, int $limit = 5): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE status = 'paid' AND provider_mode = %s ORDER BY paid_at DESC, id DESC LIMIT %d",
+            $mode,
+            $limit
+        ));
+        return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
+    }
+
     public function findByPaymentRef(string $provider, string $paymentRef): ?PaymentRequest
     {
         global $wpdb;

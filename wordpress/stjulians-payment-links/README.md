@@ -47,6 +47,7 @@ define('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET', 'whsec_…');
 // define('STJ_PAYLINKS_EMAIL_RETENTION_DAYS', 90);      // member emails are erased this long after paid/cancelled
 // define('STJ_PAYLINKS_NOTIFY_EMAILS', 'secretary@stjulians.co.uk, office@stjulians.co.uk'); // also told about payments
 // define('STJ_PAYLINKS_MEMBER_RECEIPTS', false);        // stop the plugin's own payment receipt to members
+// define('STJ_PAYLINKS_LOGO_URL', 'https://…/logo.png');  // pay page logo (same domain); default: the theme's logo
 ```
 
 A live key without `STJ_PAYLINKS_ALLOW_LIVE` is refused, and the staff screen says why.
@@ -72,6 +73,21 @@ real cron job (`wp cron event run --due-now`) if expiry must be exact to the hou
 
 Refunds made in the Stripe Dashboard appear on the request through the refund webhooks or the
 "Check refunds" button; the plugin always reads the amounts from the Stripe API, not from the event.
+
+### The member's pay page
+
+Members open `https://<site>/?stj_pay=<token>`, a page in the club's look: the logo comes from
+`STJ_PAYLINKS_LOGO_URL`, the site logo or the Enfold theme's logo setting, and is used only if it is on the
+site's own domain (the page loads nothing from other sites). After paying, Stripe sends the member back to this
+page, which asks Stripe straight away (at most every 10 seconds per request) and shows "Payment received"
+without waiting for the webhook. Links created before this version return to Stripe's own receipt page instead.
+
+### Staff dashboard
+
+The top of the staff screen shows this month's payments, open links, links expiring within 3 days, the latest
+payments and a "Needs attention" list: failed or unconfirmed links, expired links the hourly job has not
+deactivated, refunds not confirmed after 5 minutes, and alerts of the last 14 days (wrong amount, paid twice,
+paid after cancellation, failed emails).
 
 ### Membership fees
 

@@ -47,6 +47,64 @@ final class PayPageAndBootTest extends TestCase
         }
     }
 
+    public function testReturnFromCheckoutConfirmsThePaymentWithTheProviderAtMostEvery10Seconds(): void
+    {
+        $r = $this->service->create(self::form(), $this->staff);
+        delete_transient('stj_paylinks_return_' . $r->id);
+
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->confirmReturn($r)->status, 'not paid yet');
+        $this->provider->pay($r->provider_link_id, 92500);
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->confirmReturn($r)->status, 'asked again too soon');
+
+        delete_transient('stj_paylinks_return_' . $r->id);
+        $paid = $this->service->confirmReturn($r);
+        $this->assertSame(PaymentRequest::STATUS_PAID, $paid->status);
+        $this->assertContains('paid', array_column($this->service->repository()->events($r->id), 'event'));
+        $this->assertStringContainsString('Payment received', PayPage::body($paid));
+        delete_transient('stj_paylinks_return_' . $r->id);
+    }
+
+    public function testConfirmReturnIgnoresClosedRequestsAndProviderErrors(): void
+    {
+        $r = $this->service->create(self::form(), $this->staff);
+        delete_transient('stj_paylinks_return_' . $r->id);
+        $this->provider->failFetch = true;
+        $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->confirmReturn($r)->status);
+        delete_transient('stj_paylinks_return_' . $r->id);
+
+        $cancelled = $this->withRow($r, ['status' => PaymentRequest::STATUS_CANCELLED]);
+        $this->provider->failFetch = false;
+        $this->provider->pay($r->provider_link_id, 92500);
+        $this->assertSame(PaymentRequest::STATUS_CANCELLED, $this->service->confirmReturn($cancelled)->status, 'only active links are checked here');
+        delete_transient('stj_paylinks_return_' . $r->id);
+    }
+
+    public function testConfirmingPageExplainsWhatToDo(): void
+    {
+        $r = $this->service->create(self::form(), $this->staff);
+        $this->assertStringContainsString('updates by itself', PayPage::confirming($r, false));
+        $this->assertStringContainsString('before paying again', PayPage::confirming($r, true));
+    }
+
+    public function testLayoutUsesOnlyALogoFromTheSiteItself(): void
+    {
+        $option = 'avia_options_' . get_stylesheet();
+        $before = get_option($option);
+        try {
+            update_option($option, ['avia' => ['logo' => 'https://cdn.example.org/logo.png']]);
+            $this->assertNull(\StJulians\PaymentLinks\PublicPage\Layout::logoUrl(), 'an image from another site would break the CSP');
+            $html = \StJulians\PaymentLinks\PublicPage\Layout::html('Payment request', '<p>x</p>');
+            $this->assertStringContainsString('<span class="club">St Julians Club</span>', $html);
+
+            $own = home_url('/wp-content/uploads/logo.png');
+            update_option($option, ['avia' => ['logo' => $own]]);
+            $this->assertSame(set_url_scheme($own), \StJulians\PaymentLinks\PublicPage\Layout::logoUrl());
+            $this->assertStringContainsString('<img src="' . esc_url(set_url_scheme($own)) . '"', \StJulians\PaymentLinks\PublicPage\Layout::html('Payment request', '<p>x</p>'));
+        } finally {
+            $before === false ? delete_option($option) : update_option($option, $before);
+        }
+    }
+
     /** @param array<string, mixed> $changes */
     private function withRow(PaymentRequest $r, array $changes): PaymentRequest
     {

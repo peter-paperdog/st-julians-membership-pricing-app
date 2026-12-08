@@ -171,6 +171,14 @@ export interface ReportSummary {
   total: ReportRow;
 }
 
+export interface DashboardData {
+  mode: 'live' | 'test';
+  month: ReportRow & {label: string; from: string; to: string};
+  expiring: PaymentRequest[];
+  recent_paid: PaymentRequest[];
+  attention: {request: PaymentRequest; reason: string; since: string | null}[];
+}
+
 export interface ReportExport {
   filename: string;
   rows: number;

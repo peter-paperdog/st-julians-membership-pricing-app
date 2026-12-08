@@ -305,6 +305,31 @@ final class PaymentRequestService
     }
 
     /**
+     * The member came back from the provider's checkout: ask the provider straight away, so the pay page can
+     * say "Payment received" without waiting for the webhook. Anyone with the pay link can trigger it, so it
+     * changes state only from provider data (like a webhook) and asks the provider at most every 10 seconds
+     * per request. Never throws.
+     */
+    public function confirmReturn(PaymentRequest $request): PaymentRequest
+    {
+        if ($request->status !== PaymentRequest::STATUS_ACTIVE || $request->provider_link_id === null || $this->provider === null
+            || $request->provider !== $this->provider->id() || $request->provider_mode !== $this->provider->mode()) {
+            return $request;
+        }
+        $flag = 'stj_paylinks_return_' . $request->id;
+        if (get_transient($flag)) {
+            return $request;
+        }
+        set_transient($flag, 1, 10);
+        try {
+            $payment = $this->provider->fetchPayment($request);
+            return $payment ? $this->recordPayment($request, $payment, 'checkout_return', null) : $request;
+        } catch (\Throwable $e) {
+            return $request;
+        }
+    }
+
+    /**
      * Sends the payment request email from WordPress (wp_mail, i.e. the site's configured mailer).
      * Uses the address stored on the request; it is not logged.
      */

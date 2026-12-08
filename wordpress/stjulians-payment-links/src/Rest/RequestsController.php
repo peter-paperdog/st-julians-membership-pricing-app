@@ -2,6 +2,7 @@
 
 namespace StJulians\PaymentLinks\Rest;
 
+use StJulians\PaymentLinks\Dashboard;
 use StJulians\PaymentLinks\EmailTemplate;
 use StJulians\PaymentLinks\Money;
 use StJulians\PaymentLinks\Notifier;
@@ -52,6 +53,9 @@ final class RequestsController
         register_rest_route(self::NS, '/requests', [
             ['methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'list']],
             ['methods' => 'POST', 'permission_callback' => $manage, 'callback' => [$this, 'create']],
+        ]);
+        register_rest_route(self::NS, '/dashboard', [
+            'methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'dashboard'],
         ]);
         register_rest_route(self::NS, '/reports/summary', [
             'methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'reportSummary'],
@@ -118,6 +122,12 @@ final class RequestsController
             'page' => $page,
             'per_page' => $perPage,
         ]));
+    }
+
+    /** @return WP_REST_Response|WP_Error */
+    public function dashboard()
+    {
+        return $this->handle(fn () => (new Dashboard($this->service()->repository()))->build($this->service()->provider()?->mode() ?? 'live'));
     }
 
     /** @return WP_REST_Response|WP_Error */

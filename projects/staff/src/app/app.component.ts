@@ -5,6 +5,7 @@ import {RequestListComponent} from './request-list.component';
 import {NewRequestComponent} from './new-request.component';
 import {RequestDetailComponent} from './request-detail.component';
 import {ReportComponent} from './report.component';
+import {DashboardComponent} from './dashboard.component';
 
 type Route = {view: 'list'} | {view: 'new'} | {view: 'report'} | {view: 'detail'; id: number};
 
@@ -23,7 +24,7 @@ function parseHash(hash: string): Route {
 @Component({
   selector: 'stj-payment-links-root',
   standalone: true,
-  imports: [RequestListComponent, NewRequestComponent, RequestDetailComponent, ReportComponent],
+  imports: [RequestListComponent, NewRequestComponent, RequestDetailComponent, ReportComponent, DashboardComponent],
   template: `
     <h1 class="wp-heading-inline">Payment links</h1>
     @if (config()?.can_manage && config()?.provider && route().view !== 'new') {
@@ -66,6 +67,7 @@ function parseHash(hash: string): Route {
           <stj-request-detail [id]="detailId()" [config]="c" (back)="go('#/')" (open)="go('#/request/' + $event)"/>
         }
         @default {
+          <stj-dashboard (open)="go('#/request/' + $event)"/>
           <stj-request-list (open)="go('#/request/' + $event)"/>
         }
       }

@@ -43,7 +43,8 @@ final class SandboxCheckout
             if ($request) {
                 $this->service->recordPayment($request, $payment, 'sandbox_checkout', 'sbx_evt_' . $payment->reference);
             }
-            Layout::send('Sandbox checkout', "{$banner}<h1>Payment successful</h1>{$summary}<p class=\"status\">Sandbox payment reference: " . esc_html($payment->reference) . '</p>');
+            $back = $request ? '<p><a class="button" href="' . esc_url(add_query_arg('done', '1', $request->payPageUrl())) . '">Back to the club website</a></p>' : '';
+            Layout::send('Sandbox checkout', "{$banner}<h1>Payment successful</h1>{$summary}<p class=\"status\">Sandbox payment reference: " . esc_html($payment->reference) . "</p>{$back}");
         }
 
         if (!$link['active'] || SandboxProvider::isPaid($linkId)) {

@@ -3,6 +3,7 @@
 namespace StJulians\PaymentLinks\Provider;
 
 use StJulians\PaymentLinks\PaymentRequest;
+use StJulians\PaymentLinks\Plugin;
 
 /**
  * Stripe Payment Links: one Price and one Payment Link per request, limited to one completed payment.
@@ -77,6 +78,9 @@ final class StripeProvider implements Provider
                 'metadata' => $metadata,
             ],
             'inactive_message' => 'This payment link is no longer active. If you think this is a mistake, please contact the club office.',
+            'custom_text' => ['submit' => ['message' => sprintf('Paying %s, request %s. The club never sees your card details.', Plugin::clubName(), $request->public_id)]],
+            // Back to the club's own page, which confirms the payment with Stripe and says thank you.
+            'after_completion' => ['type' => 'redirect', 'redirect' => ['url' => add_query_arg('done', '1', $request->payPageUrl())]],
         ], $request->providerIdempotencyKey('link'));
 
         if (empty($link['id']) || empty($link['url'])) {
