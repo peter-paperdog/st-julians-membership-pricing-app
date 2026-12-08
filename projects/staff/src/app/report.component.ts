@@ -1,4 +1,4 @@
-import {Component, Input, OnInit, inject, signal} from '@angular/core';
+import {Component, Input, OnInit, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {ReportSummary, StaffConfig} from './models';
@@ -33,8 +33,8 @@ export function presetRange(preset: Exclude<Preset, 'custom'>, today: Date = new
  */
 @Component({
   selector: 'stj-report',
-  standalone: true,
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p><a href="#/">← All payment requests</a></p>
     <div class="stj-card">

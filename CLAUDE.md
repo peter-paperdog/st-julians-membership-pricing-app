@@ -4,9 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The repo holds two separate projects:
 
-1. **Angular pricing app (repo root, `src/`)**: the St Julians Club membership pricing calculator and application form (Angular 17, Angular Material, NgModule-based; schematics set `standalone: false`).
+1. **Angular pricing app (repo root, `src/`)**: the St Julians Club membership pricing calculator and application form (Angular 22, Angular Material, NgModule-based; its components set `standalone: false`).
 2. **WordPress plugin (`wordpress/stjulians-payment-links/`)**: lets authorised staff create single-use, fixed-amount payment links (Stripe) for membership fees and booking deposits. Its README covers install, `wp-config.php` constants and local development.
 3. **Staff app (`projects/staff/`)**: the plugin's wp-admin screen, a second project (`staff`) in the same Angular workspace (standalone components, signals, no router: views are `#/`, `#/new`, `#/report`, `#/request/{id}`). It deliberately uses wp-admin's own CSS classes (`button`, `widefat`, `notice`, `form-table`) instead of Angular Material, so it looks native and adds no global styles.
+
+Both apps' components set `changeDetection: ChangeDetectionStrategy.Eager`, the default before Angular 22: the forms bind plain fields with `ngModel` rather than signals. Tests still run on Karma, which Angular has deprecated; the CLI offers a `migrate-karma-to-vitest` migration.
 
 ## Commands
 
@@ -35,7 +37,7 @@ The repo holds two separate projects:
   - `calculateCosts()` uses the hard-coded price table. It adds the entrance fee unless the person is a past member. For country memberships it also returns `*_original`, the full-membership price shown as the price before the discount.
   - `membership-pricing.fixture.ts` pins the price of every household the calculator offers; a deliberate price change updates it in the same commit.
 - Distance: the postcode is checked by `ukPostcodeValidator` and looked up at postcodes.io (`PostcodeService`). `DistanceService` then computes the haversine distance in miles from the club's location (`CLUB_COORDINATES`, also exposed as `AppConfig.baseCoordinates`).
-- `npm test` has five old failing CLI-generated specs (missing `HttpClient`/`ActivatedRoute` providers, the default title); the pricing spec passes on its own with `--include src/app/pricing/membership-pricing.spec.ts`.
+- `npm test` has four old failing CLI-generated specs (missing `ActivatedRoute` providers, the default title); the pricing spec passes on its own with `--include src/app/pricing/membership-pricing.spec.ts`.
 - The calculator recalculates whenever the form changes and the whole form is valid. On submit it passes all the form values to `/application-form` as **query params**. The application form rebuilds a `Membership` from those params (they arrive as strings, so it parses them) and builds a `FormArray` of member groups. The application form is unfinished: `onSubmit` is empty, and `addMemberFormGroup` looks up `applicationForm.get(memberType)` although the form only has `members`.
 - `currency-formatter.pipe.ts` is in `src/app/`. Recent commit messages say it moved to a `pipes/` directory, but that move is not in the tree.
 

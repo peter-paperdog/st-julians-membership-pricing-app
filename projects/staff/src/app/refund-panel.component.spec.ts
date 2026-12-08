@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {provideHttpClient} from '@angular/common/http';
+import {provideHttpClient, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {RefundPanelComponent} from './refund-panel.component';
 import {CONFIG, detail, installBootConfig} from './testing';
@@ -12,7 +12,7 @@ describe('RefundPanelComponent', () => {
 
   function setUp(r = paid, config = CONFIG): void {
     installBootConfig();
-    TestBed.configureTestingModule({imports: [RefundPanelComponent], providers: [provideHttpClient(), provideHttpClientTesting()]});
+    TestBed.configureTestingModule({imports: [RefundPanelComponent], providers: [provideHttpClient(withXhr()), provideHttpClientTesting()]});
     fixture = TestBed.createComponent(RefundPanelComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('r', r);

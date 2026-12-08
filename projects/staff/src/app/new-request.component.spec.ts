@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {provideHttpClient} from '@angular/common/http';
+import {provideHttpClient, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {NewRequestComponent} from './new-request.component';
 import {CONFIG, installBootConfig, preview, request} from './testing';
@@ -13,7 +13,7 @@ describe('NewRequestComponent', () => {
     installBootConfig();
     TestBed.configureTestingModule({
       imports: [NewRequestComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(NewRequestComponent);
     component = fixture.componentInstance;

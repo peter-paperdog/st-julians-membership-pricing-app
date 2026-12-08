@@ -1,4 +1,4 @@
-import {Component, EventEmitter, OnInit, Output, inject, signal} from '@angular/core';
+import {Component, EventEmitter, OnInit, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {ApiService} from './api.service';
 import {DashboardData} from './models';
 import {formatDate, pounds} from './format';
@@ -9,7 +9,7 @@ import {formatDate, pounds} from './format';
  */
 @Component({
   selector: 'stj-dashboard',
-  standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (data(); as d) {
       @if (d.attention.length) {

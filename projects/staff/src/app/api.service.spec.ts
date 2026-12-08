@@ -1,5 +1,5 @@
 import {TestBed} from '@angular/core/testing';
-import {HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors} from '@angular/common/http';
+import {HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {ApiService, toApiError, wpNonceInterceptor} from './api.service';
 import {ApiError} from './models';
@@ -12,7 +12,7 @@ describe('ApiService', () => {
   beforeEach(() => {
     installBootConfig();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([wpNonceInterceptor])), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr(), withInterceptors([wpNonceInterceptor])), provideHttpClientTesting()],
     });
     api = TestBed.inject(ApiService);
     http = TestBed.inject(HttpTestingController);

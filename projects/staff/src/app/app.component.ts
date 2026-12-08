@@ -1,4 +1,4 @@
-import {Component, NgZone, OnDestroy, OnInit, inject, signal} from '@angular/core';
+import {Component, NgZone, OnDestroy, OnInit, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {ApiService} from './api.service';
 import {StaffConfig} from './models';
 import {RequestListComponent} from './request-list.component';
@@ -23,8 +23,8 @@ function parseHash(hash: string): Route {
 
 @Component({
   selector: 'stj-payment-links-root',
-  standalone: true,
   imports: [RequestListComponent, NewRequestComponent, RequestDetailComponent, ReportComponent, DashboardComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <h1 class="wp-heading-inline">Payment links</h1>
     @if (config()?.can_manage && config()?.provider && route().view !== 'new') {

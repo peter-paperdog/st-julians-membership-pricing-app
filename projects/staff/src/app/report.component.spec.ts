@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {provideHttpClient} from '@angular/common/http';
+import {provideHttpClient, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {ReportComponent, presetRange} from './report.component';
 import {ReportRow, ReportSummary} from './models';
@@ -42,7 +42,7 @@ describe('ReportComponent', () => {
     installBootConfig();
     TestBed.configureTestingModule({
       imports: [ReportComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(ReportComponent);
     c = fixture.componentInstance;

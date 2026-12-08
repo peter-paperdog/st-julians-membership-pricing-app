@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, OnChanges, OnDestroy, Output, inject, signal} from '@angular/core';
+import {Component, EventEmitter, Input, OnChanges, OnDestroy, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {ApiService, RequestAction} from './api.service';
 import {PaymentRequestDetail, StaffConfig} from './models';
 import {eventLabel, formatDate, isWarningEvent, statusClass, statusLabel} from './format';
@@ -6,8 +6,8 @@ import {RefundPanelComponent} from './refund-panel.component';
 
 @Component({
   selector: 'stj-request-detail',
-  standalone: true,
   imports: [RefundPanelComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <p><a href="#/" (click)="back.emit(); $event.preventDefault()">← All payment requests</a></p>
 

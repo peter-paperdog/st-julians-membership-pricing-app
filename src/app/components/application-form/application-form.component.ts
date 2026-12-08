@@ -1,4 +1,4 @@
-import {Component} from '@angular/core';
+import {Component, ChangeDetectionStrategy} from '@angular/core';
 import {ActivatedRoute} from "@angular/router";
 import {Membership} from "../../models/membership";
 import {TitleService} from "../../services/title.service";
@@ -7,7 +7,9 @@ import {FormArray, FormControl, FormGroup, Validators} from "@angular/forms";
 @Component({
   selector: 'app-application-form',
   templateUrl: './application-form.component.html',
-  styleUrl: './application-form.component.scss'
+  styleUrl: './application-form.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class ApplicationFormComponent {
   membership: Membership | undefined;

@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, Output, inject, signal} from '@angular/core';
+import {Component, EventEmitter, Input, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {HttpClient} from '@angular/common/http';
 import {FormsModule} from '@angular/forms';
 import {
@@ -29,8 +29,8 @@ interface Breakdown {
  */
 @Component({
   selector: 'stj-fee-calculator',
-  standalone: true,
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <section class="stj-panel" aria-labelledby="stj-fee-title">
       <h3 id="stj-fee-title">Work out the {{ isNew ? 'new membership' : 'renewal' }} fee</h3>

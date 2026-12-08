@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, OnChanges, Output, inject, signal} from '@angular/core';
+import {Component, EventEmitter, Input, OnChanges, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {ApiError, PaymentRequestDetail, RefundForm, StaffConfig} from './models';
@@ -11,8 +11,8 @@ import {formatDate, pounds, refundStatusLabel} from './format';
  */
 @Component({
   selector: 'stj-refund-panel',
-  standalone: true,
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (r.refunds.length || canRefund()) {
       <div class="stj-card">

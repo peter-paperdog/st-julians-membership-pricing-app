@@ -12,7 +12,7 @@ import {MatSelect} from "@angular/material/select";
 import {MatButton} from "@angular/material/button";
 import {MatInput} from "@angular/material/input";
 import {ReactiveFormsModule} from "@angular/forms";
-import {HttpClientModule} from "@angular/common/http";
+import {provideHttpClient, withInterceptorsFromDi, withXhr} from "@angular/common/http";
 import { CurrencyFormatterPipe } from './currency-formatter.pipe';
 import { PrecalculationComponent } from './components/precalculation/precalculation.component';
 import {ApplicationFormComponent} from "./components/application-form/application-form.component";
@@ -26,7 +26,6 @@ import {ApplicationFormComponent} from "./components/application-form/applicatio
   ],
   imports: [
     AppRoutingModule,
-    HttpClientModule,
     MatCard,
     MatLabel,
     MatFormField,
@@ -35,14 +34,14 @@ import {ApplicationFormComponent} from "./components/application-form/applicatio
     MatOption,
     MatSelect,
     BrowserModule,
-    AppRoutingModule,
     MatButton,
     MatInput,
     MatHint,
     ReactiveFormsModule
   ],
   providers: [
-    provideAnimationsAsync()
+    provideAnimationsAsync(),
+    provideHttpClient(withXhr(), withInterceptorsFromDi())
   ],
   bootstrap: [AppComponent]
 })

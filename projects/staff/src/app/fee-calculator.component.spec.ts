@@ -1,5 +1,5 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
-import {provideHttpClient} from '@angular/common/http';
+import {provideHttpClient, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
 
@@ -11,7 +11,7 @@ describe('FeeCalculatorComponent', () => {
   function setUp(requestType: string): void {
     TestBed.configureTestingModule({
       imports: [FeeCalculatorComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(withXhr()), provideHttpClientTesting()],
     });
     fixture = TestBed.createComponent(FeeCalculatorComponent);
     c = fixture.componentInstance;

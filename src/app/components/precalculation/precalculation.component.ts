@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import {Costs} from "../../models/costs";
 import {FormControl, FormGroup, Validators} from "@angular/forms";
 import {PostcodeService} from "../../services/postcode.service";
@@ -13,7 +13,9 @@ import {TitleService} from "../../services/title.service";
 @Component({
   selector: 'app-precalculation',
   templateUrl: './precalculation.component.html',
-  styleUrl: './precalculation.component.scss'
+  styleUrl: './precalculation.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class PrecalculationComponent {
   costs: Costs | undefined;

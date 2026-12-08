@@ -1,4 +1,4 @@
-import {Component, EventEmitter, Input, OnInit, Output, inject, signal} from '@angular/core';
+import {Component, EventEmitter, Input, OnInit, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {ApiError, Preview, RequestForm, RequestTypeInfo, StaffConfig} from './models';
@@ -12,8 +12,8 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
  */
 @Component({
   selector: 'stj-new-request',
-  standalone: true,
   imports: [FormsModule, FeeCalculatorComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (error(); as e) {
       <div class="notice notice-error"><p>{{ e.message }}</p></div>

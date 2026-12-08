@@ -1,4 +1,4 @@
-import {Component, EventEmitter, OnInit, Output, inject, signal} from '@angular/core';
+import {Component, EventEmitter, OnInit, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {RequestList} from './models';
@@ -6,8 +6,8 @@ import {formatDate, statusClass, statusLabel} from './format';
 
 @Component({
   selector: 'stj-request-list',
-  standalone: true,
   imports: [FormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <ul class="subsubsub">
       @for (f of filters; track f.value; let last = $last) {
