@@ -111,6 +111,58 @@
           "builder": "angular-cli-ghpages:deploy"
         }
       }
+    },
+    "staff": {
+      "projectType": "application",
+      "schematics": {
+        "@schematics/angular:component": {
+          "standalone": true
+        }
+      },
+      "root": "projects/staff",
+      "sourceRoot": "projects/staff/src",
+      "prefix": "stj",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": {
+              "base": "wordpress/stjulians-payment-links/admin-app",
+              "browser": "browser"
+            },
+            "index": "projects/staff/src/index.html",
+            "browser": "projects/staff/src/main.ts",
+            "polyfills": [
+              "zone.js"
+            ],
+            "tsConfig": "projects/staff/tsconfig.app.json",
+            "styles": [
+              "projects/staff/src/styles.css"
+            ],
+            "outputHashing": "none",
+            "deleteOutputPath": true
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "400kb",
+                  "maximumError": "800kb"
+                }
+              ],
+              "optimization": true,
+              "extractLicenses": true
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
     }
   }
 }

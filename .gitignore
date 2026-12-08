@@ -40,3 +40,8 @@ testem.log
 # System files
 .DS_Store
 Thumbs.db
+
+# Local WordPress + MySQL for the payment-links plugin (see wordpress/stjulians-payment-links/README.md)
+/wordpress/local-wp/
+/wordpress/local-mysql/
+/wordpress/LOCAL-WP-CREDENTIALS.txt

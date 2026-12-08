@@ -1,0 +1,106 @@
+# St Julians Payment Links
+
+WordPress plugin that lets authorised club staff create **single-use, fixed-amount payment links** for
+new membership fees, membership renewals and booking deposits. Members pay by card on the payment
+provider's page (Stripe Payment Links); the club site never sees card details.
+
+- Staff screen: **wp-admin → Payment links** (an Angular app, built from `projects/staff` in this repo).
+- Member page: `https://<site>/?stj_pay=<token>`. It shows what is being paid and forwards to the provider
+  only while the link is active.
+- Payments are recorded from the provider's webhook, or when staff click **Check payment status**.
+
+## Requirements
+
+- WordPress 6.4+, PHP 8.0+ (production runs PHP 8.3)
+- A Stripe account (test mode first)
+
+## Installing on a site
+
+1. Build the staff app (from the repo root): `npm install && npm run build:staff`.
+   This writes `wordpress/stjulians-payment-links/admin-app/browser/`. The build output is gitignored,
+   so build it before every deploy.
+2. Copy the `stjulians-payment-links` folder to `wp-content/plugins/`, without `vendor/`, `tests/`,
+   `.phpunit.result.cache`, `composer.*` or `phpunit.xml.dist`. The plugin has no runtime Composer dependencies.
+3. Add the configuration below to `wp-config.php`. Secrets live only there, never in the database.
+4. Activate the plugin. Activation creates two tables (`wp_stj_payment_requests`, `wp_stj_payment_request_events`)
+   and gives administrators both capabilities.
+5. In Stripe, add a webhook endpoint `https://<site>/wp-json/stj-payment-links/v1/webhooks/stripe` for the
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded` events, and put its signing
+   secret in `wp-config.php`.
+
+### wp-config.php
+
+```php
+define('STJ_PAYLINKS_PROVIDER', 'stripe');
+define('STJ_PAYLINKS_STRIPE_SECRET_KEY', 'rk_test_…');   // restricted key preferred; sk_test_… also works
+define('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET', 'whsec_…');
+
+// Only once the club has approved taking real payments, with a live key above:
+// define('STJ_PAYLINKS_ALLOW_LIVE', true);
+
+// Optional:
+// define('STJ_PAYLINKS_CLUB_NAME', 'St Julians Club');
+// define('STJ_PAYLINKS_MAX_PENCE', 1000000);            // highest amount staff may request (default £10,000)
+// define('STJ_PAYLINKS_EMAIL_RETENTION_DAYS', 90);      // member emails are erased this long after paid/cancelled
+```
+
+A live key without `STJ_PAYLINKS_ALLOW_LIVE` is refused, and the staff screen says why.
+The plugin creates a Price (with an inline Product) and a Payment Link for each request, deactivates
+links, and lists Checkout Sessions. So a restricted Stripe key needs write access to Prices, Products and
+Payment Links, and read access to Checkout Sessions.
+
+### Who can use it
+
+| Capability | Allows |
+|---|---|
+| `stj_view_payment_links` | See requests, check payment status |
+| `stj_manage_payment_links` | Create, cancel, retry, email links |
+
+Administrators get both when the plugin is activated. Give them to other staff roles or users with a role
+editor plugin, or with `get_role('editor')->add_cap('stj_manage_payment_links')`.
+
+Emails go out through `wp_mail`, so the site's mailer (e.g. WP Mail SMTP) must work. If it doesn't,
+staff can copy the email text from the request page instead.
+
+## Local development
+
+Everything below is local only; the folders it creates are gitignored.
+
+**Database**: an isolated MySQL instance for this project, on port 3317, so other local projects'
+databases are not touched:
+
+```bash
+mysqld --defaults-file="$PWD/wordpress/local-mysql/my.cnf"     # from the repo root
+```
+
+The first time, create the data directory with
+`mysqld --initialize-insecure --datadir="$PWD/wordpress/local-mysql/data"` and a `my.cnf` with `datadir`,
+`socket`, `port=3317` and `bind-address=127.0.0.1`.
+
+**WordPress** lives in `wordpress/local-wp/`, with the plugin symlinked into `wp-content/plugins/`. Its `wp-config.php` sets:
+
+```php
+define('WP_ENVIRONMENT_TYPE', 'local');
+define('STJ_PAYLINKS_PROVIDER', 'sandbox');   // built-in fake checkout, no Stripe needed
+```
+
+Serve it with `php -S localhost:8091 -t wordpress/local-wp` (or the `local-wp` entry in `.claude/launch.json`).
+The local admin login is in `wordpress/LOCAL-WP-CREDENTIALS.txt`.
+
+**The sandbox provider** works only when `WP_ENVIRONMENT_TYPE` is `local` or `development`. Its links open
+a fake checkout on the same site, where one click records a payment, so the whole flow runs offline.
+
+**Staff app**: `npm run watch:staff` rebuilds into `admin-app/browser/` on save. Reload the wp-admin page
+to pick up changes. Navigating only within the app's `#/…` hash does not reload the page.
+
+### Tests
+
+```bash
+cd wordpress/stjulians-payment-links
+composer install
+WP_ROOT=../local-wp vendor/bin/phpunit                    # all tests
+WP_ROOT=../local-wp vendor/bin/phpunit --filter testName  # one test
+```
+
+The tests run inside the real WordPress at `WP_ROOT`, use a fake provider, and **empty the plugin's tables**.
+`tests/bootstrap.php` refuses to run unless `WP_ENVIRONMENT_TYPE` is `local` or `development`.
