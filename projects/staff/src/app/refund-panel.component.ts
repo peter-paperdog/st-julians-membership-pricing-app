@@ -47,7 +47,7 @@ import {formatDate, pounds, refundStatusLabel} from './format';
                 <tr>
                   <th scope="row"><label for="stj-refund-amount">Amount (£)</label></th>
                   <td>
-                    <input id="stj-refund-amount" name="amount" inputmode="decimal" style="width: 10em" [(ngModel)]="form.amount"
+                    <input id="stj-refund-amount" type="text" name="amount" inputmode="decimal" class="stj-money" [(ngModel)]="form.amount"
                            (ngModelChange)="confirmed = false" autocomplete="off" required>
                     <p class="description">Up to {{ pounds(r.refundable_pence) }}.</p>
                     @if (fieldError('amount'); as m) { <span class="stj-field-error">{{ m }}</span> }
@@ -65,7 +65,7 @@ import {formatDate, pounds, refundStatusLabel} from './format';
                 <tr>
                   <th scope="row"><label for="stj-refund-note">Note</label></th>
                   <td>
-                    <input id="stj-refund-note" name="note" class="regular-text" maxlength="200" [(ngModel)]="form.note" autocomplete="off">
+                    <input id="stj-refund-note" type="text" name="note" class="regular-text" maxlength="200" [(ngModel)]="form.note" autocomplete="off">
                     <p class="description">{{ form.reason === 'other' ? 'Required: why is this being refunded?' : 'Optional, for the club\\'s records.' }}</p>
                     @if (fieldError('note'); as m) { <span class="stj-field-error">{{ m }}</span> }
                   </td>

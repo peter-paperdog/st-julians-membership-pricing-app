@@ -40,7 +40,7 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
             <tr>
               <th scope="row"><label for="stj-ref">{{ selectedType()?.reference_label ?? 'Reference' }}</label></th>
               <td>
-                <input id="stj-ref" name="member_reference" class="regular-text" [(ngModel)]="form.member_reference"
+                <input id="stj-ref" type="text" name="member_reference" class="regular-text" [(ngModel)]="form.member_reference"
                        maxlength="40" autocomplete="off" required>
                 @if (fieldError('member_reference'); as m) { <span class="stj-field-error">{{ m }}</span> }
               </td>
@@ -48,13 +48,15 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
             <tr>
               <th scope="row"><label for="stj-amount">Amount (£)</label></th>
               <td>
-                <input id="stj-amount" name="amount" inputmode="decimal" placeholder="e.g. 925.00" [(ngModel)]="form.amount"
-                       autocomplete="off" required style="width: 10em">
-                @if (isMembership()) {
-                  <button type="button" class="button-link" (click)="showFee.set(!showFee())">Work out the fee</button>
-                }
-                <p class="description">Between {{ pounds(config.min_amount_pence) }} and {{ pounds(config.max_amount_pence) }}.</p>
-                @if (feeBasisApplies()) { <p class="description">Worked out: {{ form.fee_basis }}</p> }
+                <div class="stj-inline">
+                  <input id="stj-amount" type="text" name="amount" inputmode="decimal" placeholder="e.g. 925.00" [(ngModel)]="form.amount"
+                         autocomplete="off" required class="stj-money" aria-describedby="stj-amount-help">
+                  @if (isMembership() && !showFee()) {
+                    <button type="button" class="button" (click)="showFee.set(true)">Work out the fee…</button>
+                  }
+                </div>
+                <p class="description" id="stj-amount-help">Between {{ pounds(config.min_amount_pence) }} and {{ pounds(config.max_amount_pence) }}.</p>
+                @if (feeBasisApplies()) { <p class="stj-basis">Worked out: {{ form.fee_basis }}</p> }
                 @if (fieldError('amount'); as m) { <span class="stj-field-error">{{ m }}</span> }
                 @if (showFee() && isMembership()) {
                   <stj-fee-calculator [requestType]="form.request_type" (used)="useFee($event)" (closed)="showFee.set(false)" />

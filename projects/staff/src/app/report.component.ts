@@ -39,25 +39,35 @@ export function presetRange(preset: Exclude<Preset, 'custom'>, today: Date = new
     <p><a href="#/">← All payment requests</a></p>
     <div class="stj-card">
       <h2>Report</h2>
-      <form class="stj-report-filters" (ngSubmit)="load()">
-        <label>Period
-          <select name="preset" [(ngModel)]="preset" (ngModelChange)="presetChanged()">
+      <form class="stj-fields stj-fields--bar" (ngSubmit)="load()">
+        <div class="stj-field">
+          <label for="stj-report-preset">Period</label>
+          <select id="stj-report-preset" name="preset" [(ngModel)]="preset" (ngModelChange)="presetChanged()">
             <option value="this_month">This month</option>
             <option value="last_month">Last month</option>
             <option value="this_year">This year</option>
             <option value="last_year">Last year</option>
             <option value="custom">Choose dates…</option>
           </select>
-        </label>
-        <label>From <input type="date" name="from" [(ngModel)]="from" (ngModelChange)="preset = 'custom'" required></label>
-        <label>To <input type="date" name="to" [(ngModel)]="to" (ngModelChange)="preset = 'custom'" required></label>
-        <label>Payments
-          <select name="mode" [(ngModel)]="mode">
+        </div>
+        <div class="stj-field">
+          <label for="stj-report-from">From</label>
+          <input id="stj-report-from" type="date" name="from" [(ngModel)]="from" (ngModelChange)="preset = 'custom'" required>
+        </div>
+        <div class="stj-field">
+          <label for="stj-report-to">To</label>
+          <input id="stj-report-to" type="date" name="to" [(ngModel)]="to" (ngModelChange)="preset = 'custom'" required>
+        </div>
+        <div class="stj-field">
+          <label for="stj-report-mode">Payments</label>
+          <select id="stj-report-mode" name="mode" [(ngModel)]="mode">
             <option value="live">Live</option>
             <option value="test">Test</option>
           </select>
-        </label>
-        <button type="submit" class="button" [disabled]="busy()">Show</button>
+        </div>
+        <div class="stj-field stj-field--action">
+          <button type="submit" class="button" [disabled]="busy()">Show</button>
+        </div>
       </form>
       <p class="description">Payments count on the day they were paid and refunds on the day they were made (UK time).
         Payments of the wrong amount are not included: they show as alerts on the request.</p>

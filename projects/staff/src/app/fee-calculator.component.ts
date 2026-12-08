@@ -32,42 +32,68 @@ interface Breakdown {
   standalone: true,
   imports: [FormsModule],
   template: `
-    <div class="stj-confirm stj-fee">
-      <p><strong>Work out the {{ isNew ? 'new membership' : 'renewal' }} fee</strong></p>
-      <p>
-        <label>Membership
-          <select name="fee_type" [(ngModel)]="type">
+    <section class="stj-panel" aria-labelledby="stj-fee-title">
+      <h3 id="stj-fee-title">Work out the {{ isNew ? 'new membership' : 'renewal' }} fee</h3>
+
+      <div class="stj-fields">
+        <div class="stj-field">
+          <label for="stj-fee-type">Membership</label>
+          <select id="stj-fee-type" name="fee_type" [(ngModel)]="type">
             <option value="full">Full</option>
             <option value="social">Social</option>
           </select>
-        </label>
-        <label>Adults <select name="fee_adults" [(ngModel)]="adults">@for (n of grownUps; track n) { <option [ngValue]="n">{{ n }}</option> }</select></label>
-        <label>Seniors <select name="fee_seniors" [(ngModel)]="seniors">@for (n of grownUps; track n) { <option [ngValue]="n">{{ n }}</option> }</select></label>
-        <label>Children <select name="fee_children" [(ngModel)]="children">@for (n of kids; track n) { <option [ngValue]="n">{{ n }}</option> }</select></label>
-      </p>
+        </div>
+        <div class="stj-field">
+          <label for="stj-fee-adults">Adults</label>
+          <select id="stj-fee-adults" name="fee_adults" [(ngModel)]="adults">@for (n of grownUps; track n) { <option [ngValue]="n">{{ n }}</option> }</select>
+        </div>
+        <div class="stj-field">
+          <label for="stj-fee-seniors">Seniors</label>
+          <select id="stj-fee-seniors" name="fee_seniors" [(ngModel)]="seniors">@for (n of grownUps; track n) { <option [ngValue]="n">{{ n }}</option> }</select>
+        </div>
+        <div class="stj-field">
+          <label for="stj-fee-children">Children</label>
+          <select id="stj-fee-children" name="fee_children" [(ngModel)]="children">@for (n of kids; track n) { <option [ngValue]="n">{{ n }}</option> }</select>
+        </div>
+      </div>
+
       @if (type === 'full') {
-        <p>
+        <div class="stj-option">
           <label><input type="checkbox" name="fee_country" [(ngModel)]="country">
-            Lives more than {{ countryMiles }} miles from the club (country rate)</label>
-          <span class="stj-fee-postcode">
-            <input name="fee_postcode" [(ngModel)]="postcode" placeholder="Postcode" aria-label="Member's postcode" autocomplete="off" style="width: 8em">
-            <button type="button" class="button" (click)="lookUp()" [disabled]="looking()">Check distance</button>
-          </span>
-        </p>
-        @if (distanceNote(); as d) { <p class="description">{{ d }}</p> }
+            Country rate: lives more than {{ countryMiles }} miles from the club</label>
+          <div class="stj-inline stj-option-detail">
+            <label for="stj-fee-postcode" class="stj-muted">Not sure? Check the postcode</label>
+            <input id="stj-fee-postcode" type="text" name="fee_postcode" [(ngModel)]="postcode" placeholder="e.g. TN15 6AA"
+                   autocomplete="off" class="stj-postcode" (keydown.enter)="lookUp(); $event.preventDefault()">
+            <button type="button" class="button" (click)="lookUp()" [disabled]="looking()">{{ looking() ? 'Checking…' : 'Check distance' }}</button>
+          </div>
+          @if (distanceNote(); as d) { <p class="description stj-option-detail" role="status">{{ d }}</p> }
+        </div>
       }
       @if (isNew) {
-        <p><label><input type="checkbox" name="fee_past" [(ngModel)]="pastMember"> Past member (no entrance fee)</label></p>
+        <div class="stj-option">
+          <label><input type="checkbox" name="fee_past" [(ngModel)]="pastMember"> Past member: no entrance fee</label>
+        </div>
       }
 
       @if (breakdown(); as b) {
-        <table class="stj-summary">
-          <tr><th>Membership</th><td>{{ capitalise(b.name) }}</td></tr>
-          <tr><th>Yearly price</th><td>{{ pounds(b.annual * 100) }}
-            @if (b.annualOriginal) { <span class="stj-muted">(full rate {{ pounds(b.annualOriginal * 100) }})</span> }</td></tr>
-          @if (isNew) { <tr><th>Entrance fee</th><td>{{ b.entrance ? pounds(b.entrance * 100) : 'None (past member)' }}</td></tr> }
-          <tr><th>To pay</th><td><strong>{{ pounds(b.total * 100) }}</strong></td></tr>
-        </table>
+        <div class="stj-breakdown">
+          <div class="stj-breakdown-row">
+            <span>{{ capitalise(b.name) }}, yearly
+              @if (b.annualOriginal) { <span class="stj-muted">(full rate {{ pounds(b.annualOriginal * 100) }})</span> }</span>
+            <span class="stj-amount">{{ pounds(b.annual * 100) }}</span>
+          </div>
+          @if (isNew) {
+            <div class="stj-breakdown-row">
+              <span>Entrance fee</span>
+              <span class="stj-amount">{{ b.entrance ? pounds(b.entrance * 100) : 'None' }}</span>
+            </div>
+          }
+          <div class="stj-breakdown-row stj-breakdown-total">
+            <span>To pay</span>
+            <span class="stj-amount">{{ pounds(b.total * 100) }}</span>
+          </div>
+        </div>
         <div class="stj-actions">
           <button type="button" class="button button-primary" (click)="use(b)">Use {{ pounds(b.total * 100) }}</button>
           <button type="button" class="button" (click)="closed.emit()">Close</button>
@@ -76,7 +102,7 @@ interface Breakdown {
         <p class="stj-field-error">Choose one or two adults or seniors (and up to {{ maxChildren }} children).</p>
         <div class="stj-actions"><button type="button" class="button" (click)="closed.emit()">Close</button></div>
       }
-    </div>
+    </section>
   `,
 })
 export class FeeCalculatorComponent {

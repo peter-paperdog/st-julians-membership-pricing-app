@@ -40,10 +40,6 @@
 .stj-paylinks-wrap .stj-summary th { width: 200px; text-align: left; padding: 6px 12px 6px 0; vertical-align: top; }
 .stj-paylinks-wrap .stj-summary td { padding: 6px 0; }
 .stj-paylinks-wrap .stj-confirm { background: #fcf9e8; border-left: 4px solid #dba617; padding: 10px 12px; margin-top: 12px; }
-.stj-paylinks-wrap .stj-fee { background: #f6f7f7; border-left-color: #2271b1; max-width: 640px; }
-.stj-paylinks-wrap .stj-fee label { margin-right: 1em; white-space: nowrap; }
-.stj-paylinks-wrap .stj-fee-postcode { white-space: nowrap; }
-.stj-paylinks-wrap .stj-report-filters label { margin-right: 1em; white-space: nowrap; }
 .stj-paylinks-wrap .stj-report tfoot th { font-weight: 600; }
 .stj-paylinks-wrap .stj-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0 8px; }
 .stj-paylinks-wrap .stj-tile { display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid #c3c4c7; padding: 12px 14px; color: inherit; text-decoration: none; }
@@ -51,3 +47,31 @@
 .stj-paylinks-wrap .stj-tile-label { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #646970; }
 .stj-paylinks-wrap .stj-tile-value { font-size: 22px; font-weight: 600; margin-bottom: 2px; }
 .stj-paylinks-wrap .stj-attention ul { margin: 0 0 8px 1.2em; list-style: disc; }
+
+/* Forms: controls line up in height (WordPress styles typed inputs only, so every input has a type). */
+.stj-paylinks-wrap select { min-width: 5em; padding-right: 28px; }
+.stj-paylinks-wrap .stj-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stj-paylinks-wrap .stj-inline > * { margin: 0; }
+.stj-paylinks-wrap .stj-money { width: 9em; }
+.stj-paylinks-wrap .stj-postcode { width: 9.5em; text-transform: uppercase; }
+.stj-paylinks-wrap .stj-postcode::placeholder { text-transform: none; }
+.stj-paylinks-wrap .stj-basis { margin: 6px 0 0; padding: 4px 8px; display: inline-block; background: #f0f6fc; border-radius: 2px; }
+.stj-paylinks-wrap .stj-confirm-line { display: block; margin: 4px 0 0; }
+
+/* Labelled fields in a row, labels above their controls (fee calculator, report filters). */
+.stj-paylinks-wrap .stj-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; margin: 0 0 12px; }
+.stj-paylinks-wrap .stj-field { display: flex; flex-direction: column; gap: 4px; }
+.stj-paylinks-wrap .stj-field > label { font-weight: 600; }
+.stj-paylinks-wrap .stj-field > select,
+.stj-paylinks-wrap .stj-field > input { margin: 0; }
+
+/* A sub-panel inside a form, such as the fee calculator under the amount. */
+.stj-paylinks-wrap .stj-panel { margin: 12px 0 4px; padding: 16px 20px; max-width: 560px; background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 4px; }
+.stj-paylinks-wrap .stj-panel h3 { margin: 0 0 12px; font-size: 14px; }
+.stj-paylinks-wrap .stj-option { padding: 10px 0; border-top: 1px solid #dcdcde; }
+.stj-paylinks-wrap .stj-option > label { font-weight: 400; }
+.stj-paylinks-wrap .stj-option-detail { margin: 8px 0 0 24px; }
+.stj-paylinks-wrap .stj-breakdown { margin: 4px 0 0; padding: 8px 12px; background: #fff; border: 1px solid #dcdcde; border-radius: 4px; }
+.stj-paylinks-wrap .stj-breakdown-row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.stj-paylinks-wrap .stj-breakdown-row .stj-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.stj-paylinks-wrap .stj-breakdown-total { margin-top: 4px; padding-top: 8px; border-top: 1px solid #dcdcde; font-weight: 600; font-size: 14px; }
