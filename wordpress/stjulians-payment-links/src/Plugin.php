@@ -12,25 +12,41 @@ use StJulians\PaymentLinks\Sandbox\SandboxCheckout;
 final class Plugin
 {
     public const RETENTION_HOOK = 'stj_paylinks_purge_emails';
+    public const EXPIRY_HOOK = 'stj_paylinks_expire_links';
 
     private static ?PaymentRequestService $service = null;
 
     public static function activate(): void
     {
         Schema::install();
+        self::grantAdministratorCaps();
+        self::scheduleJobs();
+    }
+
+    private static function grantAdministratorCaps(): void
+    {
         $admin = get_role('administrator');
         if ($admin) {
-            $admin->add_cap(CAP_VIEW);
-            $admin->add_cap(CAP_MANAGE);
+            foreach ([CAP_VIEW, CAP_MANAGE, CAP_REFUND] as $cap) {
+                $admin->add_cap($cap);
+            }
         }
+    }
+
+    public static function scheduleJobs(): void
+    {
         if (!wp_next_scheduled(self::RETENTION_HOOK)) {
             wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', self::RETENTION_HOOK);
+        }
+        if (!wp_next_scheduled(self::EXPIRY_HOOK)) {
+            wp_schedule_event(time() + 300, 'hourly', self::EXPIRY_HOOK);
         }
     }
 
     public static function deactivate(): void
     {
         wp_clear_scheduled_hook(self::RETENTION_HOOK);
+        wp_clear_scheduled_hook(self::EXPIRY_HOOK);
     }
 
     /** Days after a request is paid or cancelled before the member's email address is erased. */
@@ -42,8 +58,11 @@ final class Plugin
     public static function boot(): void
     {
         if (get_option(Schema::VERSION_OPTION) !== Schema::VERSION) {
+            // Upgrades of an already active plugin do not run the activation hook.
             Schema::install();
+            self::grantAdministratorCaps();
         }
+        add_action('init', [self::class, 'scheduleJobs']);
 
         add_action('rest_api_init', static function (): void {
             (new RequestsController())->register();
@@ -52,6 +71,10 @@ final class Plugin
 
         add_action(self::RETENTION_HOOK, static function (): void {
             self::service()->repository()->purgeEmails(self::emailRetentionDays());
+        });
+
+        add_action(self::EXPIRY_HOOK, static function (): void {
+            self::service()->expireDue();
         });
 
         // Build the service (and read the STJ_PAYLINKS_* constants) only when a request needs it, not here:

@@ -18,6 +18,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         global $wpdb;
         $wpdb->query('DELETE FROM ' . Schema::requestsTable());
         $wpdb->query('DELETE FROM ' . Schema::eventsTable());
+        $wpdb->query('DELETE FROM ' . Schema::refundsTable());
         $this->provider = new FakeProvider();
         $this->service = new PaymentRequestService(new Repository(), $this->provider);
         $this->staff = self::user('test-staff', 'editor', true);

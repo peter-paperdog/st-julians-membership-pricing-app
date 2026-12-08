@@ -2,10 +2,12 @@ import {Component, EventEmitter, Input, OnChanges, OnDestroy, Output, inject, si
 import {ApiService, RequestAction} from './api.service';
 import {PaymentRequestDetail, StaffConfig} from './models';
 import {eventLabel, formatDate, isWarningEvent, statusClass, statusLabel} from './format';
+import {RefundPanelComponent} from './refund-panel.component';
 
 @Component({
   selector: 'stj-request-detail',
   standalone: true,
+  imports: [RefundPanelComponent],
   template: `
     <p><a href="#/" (click)="back.emit(); $event.preventDefault()">← All payment requests</a></p>
 
@@ -24,12 +26,22 @@ import {eventLabel, formatDate, isWarningEvent, statusClass, statusLabel} from '
           <tr><th>Created</th><td>{{ formatDate(r.created_at) }} by {{ r.created_by ?? 'unknown' }}</td></tr>
           @if (r.paid_at) { <tr><th>Paid</th><td>{{ formatDate(r.paid_at) }} <span class="stj-muted">({{ r.provider_payment_ref }})</span></td></tr> }
           @if (r.cancelled_at) { <tr><th>Cancelled</th><td>{{ formatDate(r.cancelled_at) }}</td></tr> }
+          @if (r.status === 'active' || r.status === 'creating' || r.status === 'failed') {
+            <tr><th>Link valid until</th><td>{{ r.expires_at ? formatDate(r.expires_at) : 'No expiry' }}</td></tr>
+          }
+          @if (r.refunded_pence > 0) { <tr><th>Refunded</th><td>{{ r.refunded_formatted }}</td></tr> }
           <tr><th>Provider</th><td>{{ r.provider }} ({{ r.provider_mode }})
             @if (r.provider_link_id) { <span class="stj-muted"> · link {{ r.provider_link_id }}</span> }</td></tr>
         </table>
 
         @if (r.last_error && r.status !== 'paid' && r.status !== 'active') {
           <div class="notice notice-error inline"><p>{{ r.last_error }}</p></div>
+        }
+        @if (r.status === 'active' && r.expired) {
+          <div class="notice notice-warning inline">
+            <p>This link has expired: the club website no longer forwards members to the checkout, and the link is
+              deactivated within the hour. Create a new request if the member still needs to pay.</p>
+          </div>
         }
         @if (r.status === 'creating' && !r.unconfirmed) {
           <p>The payment link is being created…</p>
@@ -82,6 +94,9 @@ import {eventLabel, formatDate, isWarningEvent, statusClass, statusLabel} from '
             @if (r.provider_link_id && r.status !== 'paid') {
               <button type="button" class="button" [disabled]="busy()" (click)="run('refresh')">Check payment status</button>
             }
+            @if (r.status === 'paid' && r.provider_payment_ref) {
+              <button type="button" class="button" [disabled]="busy()" (click)="run('refresh')">Check refunds</button>
+            }
             @if (config.can_manage && (r.status === 'failed' || (r.status === 'creating' && r.unconfirmed))) {
               <button type="button" class="button button-primary" [disabled]="busy()" (click)="run('retry')">Retry</button>
             }
@@ -94,6 +109,8 @@ import {eventLabel, formatDate, isWarningEvent, statusClass, statusLabel} from '
           </div>
         }
       </div>
+
+      <stj-refund-panel [r]="r" [config]="config" (updated)="show($event)" />
 
       <div class="stj-card">
         <h2>History</h2>
@@ -156,7 +173,7 @@ export class RequestDetailComponent implements OnChanges, OnDestroy {
     });
   }
 
-  private show(r: PaymentRequestDetail): void {
+  show(r: PaymentRequestDetail): void {
     this.r.set(r);
     clearTimeout(this.poll);
     // A creation attempt still holding its lock settles within seconds: check again shortly.
@@ -195,7 +212,10 @@ export class RequestDetailComponent implements OnChanges, OnDestroy {
       case 'retry':
         return r.status === 'active' ? 'The payment link has been created.' : 'Retried. See the status above.';
       default:
-        return r.status === 'paid' && before !== 'paid' ? 'Payment received.' : 'Not paid yet.';
+        if (before === 'paid') {
+          return r.refunds.length ? 'Refunds are up to date with the payment provider.' : 'No refunds at the payment provider.';
+        }
+        return r.status === 'paid' ? 'Payment received.' : 'Not paid yet.';
     }
   }
 

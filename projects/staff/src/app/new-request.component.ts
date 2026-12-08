@@ -2,7 +2,7 @@ import {Component, EventEmitter, Input, OnInit, Output, inject, signal} from '@a
 import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {ApiError, Preview, RequestForm, RequestTypeInfo, StaffConfig} from './models';
-import {formatDate, statusClass, statusLabel} from './format';
+import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './format';
 
 /**
  * Two steps: fill in → the server validates and shows what will be created (preview),
@@ -61,6 +61,16 @@ import {formatDate, statusClass, statusLabel} from './format';
                 @if (fieldError('email'); as m) { <span class="stj-field-error">{{ m }}</span> }
               </td>
             </tr>
+            <tr>
+              <th scope="row"><label for="stj-expiry">Link valid for</label></th>
+              <td>
+                <select id="stj-expiry" name="expires_in_days" [(ngModel)]="form.expires_in_days">
+                  @for (d of config.expiry_options; track d) { <option [ngValue]="d">{{ expiryLabel(d) }}</option> }
+                </select>
+                <p class="description">After this the link stops working and the member needs a new one.</p>
+                @if (fieldError('expires_in_days'); as m) { <span class="stj-field-error">{{ m }}</span> }
+              </td>
+            </tr>
             @if (selectedType()?.requires_secretary_approval) {
               <tr>
                 <th scope="row">Approval</th>
@@ -87,6 +97,7 @@ import {formatDate, statusClass, statusLabel} from './format';
             <tr><th>{{ p.request.reference_label }}</th><td><strong>{{ p.request.member_reference }}</strong></td></tr>
             <tr><th>Amount</th><td><strong>{{ p.request.amount_formatted }}</strong></td></tr>
             <tr><th>Member's email</th><td>{{ p.request.email ?? '(none: you will copy the link yourself)' }}</td></tr>
+            <tr><th>Link valid until</th><td>{{ p.request.expires_at ? formatDate(p.request.expires_at) : 'No expiry' }}</td></tr>
             @if (p.request.secretary_approved) {
               <tr><th>Approval</th><td>Club Secretary approved</td></tr>
             }
@@ -143,15 +154,18 @@ export class NewRequestComponent implements OnInit {
   readonly error = signal<ApiError | null>(null);
   readonly busy = signal(false);
 
-  form: RequestForm = {request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false};
+  form: RequestForm = {request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14};
   confirmReplace = false;
   confirmDuplicate = false;
 
   readonly formatDate = formatDate;
   readonly statusLabel = statusLabel;
   readonly statusClass = statusClass;
+  readonly expiryLabel = expiryLabel;
+  readonly pounds = pounds;
 
   ngOnInit(): void {
+    this.form.expires_in_days = this.config.default_expiry_days;
     if (this.config.request_types.length === 1) {
       this.form.request_type = this.config.request_types[0].id;
     }
@@ -163,10 +177,6 @@ export class NewRequestComponent implements OnInit {
 
   fieldError(field: string): string | undefined {
     return this.error()?.fields[field];
-  }
-
-  pounds(pence: number): string {
-    return new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'}).format(pence / 100);
   }
 
   review(): void {

@@ -5,6 +5,7 @@ namespace StJulians\PaymentLinks;
 use StJulians\PaymentLinks\Provider\PaymentResult;
 use StJulians\PaymentLinks\Provider\Provider;
 use StJulians\PaymentLinks\Provider\ProviderException;
+use StJulians\PaymentLinks\Provider\RefundResult;
 
 /**
  * The staff workflow: validate → create one link per request → cancel / check / record payment.
@@ -13,12 +14,25 @@ use StJulians\PaymentLinks\Provider\ProviderException;
  *  - the same submission (idempotency key) never creates a second request or link;
  *  - a request has at most one provider link, and at most one open request exists per
  *    type + reference unless staff explicitly replace it (the old link is deactivated first);
- *  - a request is marked paid only from provider data (webhook or API), and only once.
+ *  - a request is marked paid only from provider data (webhook or API), and only once;
+ *  - an expired link is deactivated like a cancellation: only after checking it was not paid;
+ *  - refunds never exceed the payment: every refund (also one in progress) reserves its amount,
+ *    and a refund key from the staff screen makes a retry replay the same provider refund.
  */
 final class PaymentRequestService
 {
     /** How long one creation attempt holds the lock before it counts as unconfirmed. */
     public const LOCK_SECONDS = 120;
+
+    /** Choices for how long a new link stays payable; 0 = no expiry. */
+    public const EXPIRY_OPTIONS = [7, 14, 30, 90, 0];
+    public const DEFAULT_EXPIRY_DAYS = 14;
+
+    public const REFUND_REASONS = [
+        'requested_by_customer' => 'Requested by the member',
+        'duplicate' => 'Duplicate payment',
+        'other' => 'Other',
+    ];
 
     public function __construct(private Repository $repo, private ?Provider $provider)
     {
@@ -57,6 +71,8 @@ final class PaymentRequestService
                 'currency' => 'GBP',
                 'email' => $data['email'],
                 'secretary_approved' => $data['secretary_approved'],
+                'expires_in_days' => $data['expires_in_days'],
+                'expires_at' => $data['expires_in_days'] ? gmdate('c', time() + $data['expires_in_days'] * DAY_IN_SECONDS) : null,
             ],
             'open_requests' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findOpenFor($data['request_type'], $data['member_reference'])),
             'recently_paid' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findRecentlyPaidFor($data['request_type'], $data['member_reference'])),
@@ -123,6 +139,7 @@ final class PaymentRequestService
                 'secretary_approved' => $data['secretary_approved'] ? 1 : 0,
                 'replaces_id' => $open ? $open[count($open) - 1]->id : null,
                 'created_by' => $userId,
+                'expires_at' => $data['expires_in_days'] ? Repository::now($data['expires_in_days'] * DAY_IN_SECONDS) : null,
                 'locked_until' => Repository::now(self::LOCK_SECONDS),
             ]);
             if ($id === null) {
@@ -156,6 +173,9 @@ final class PaymentRequestService
         if (!in_array($request->status, [PaymentRequest::STATUS_FAILED, PaymentRequest::STATUS_CREATING], true)) {
             return $request;
         }
+        if ($request->status === PaymentRequest::STATUS_FAILED && $request->isExpired()) {
+            throw new ServiceException('expired', 'This request has passed its expiry date. Cancel it and create a new one.', 409);
+        }
         if ($request->status === PaymentRequest::STATUS_CREATING && !$request->isUnconfirmed()) {
             throw new ServiceException('in_progress', 'This payment link is being created. Please wait a moment and refresh.', 409);
         }
@@ -188,7 +208,10 @@ final class PaymentRequestService
     {
         $this->requireCap($userId, CAP_VIEW);
         $request = $this->mustFind($id);
-        if ($request->provider_link_id === null || $request->status === PaymentRequest::STATUS_PAID) {
+        if ($request->status === PaymentRequest::STATUS_PAID) {
+            return $request->provider_payment_ref !== null ? $this->syncRefunds($request, $userId, null) : $request;
+        }
+        if ($request->provider_link_id === null) {
             return $request;
         }
         $provider = $this->requireProvider($request);
@@ -294,6 +317,170 @@ final class PaymentRequestService
         return $request;
     }
 
+    /**
+     * Deactivates links whose expiry time has passed (run by the hourly cron job). Each one is
+     * handled like a cancellation, so a link that was paid in the meantime is recorded as paid instead.
+     *
+     * @return int Number of requests expired.
+     */
+    public function expireDue(int $limit = 50): int
+    {
+        if ($this->provider === null) {
+            return 0;
+        }
+        $count = 0;
+        foreach ($this->repo->findExpired($limit) as $request) {
+            if ($request->provider !== $this->provider->id() || $request->provider_mode !== $this->provider->mode()) {
+                continue;
+            }
+            try {
+                $this->cancelRequest($request, null, 'expired');
+                $count++;
+            } catch (ServiceException $e) {
+                if ($e->errorCode() === 'already_paid') {
+                    continue;
+                }
+                // Try again next hour; note it at most once a day so the history stays readable.
+                $flag = 'stj_paylinks_expire_failed_' . $request->id;
+                if (!get_transient($flag)) {
+                    set_transient($flag, 1, DAY_IN_SECONDS);
+                    $this->repo->addEvent($request->id, 'expire_failed', null, ['error' => $e->getMessage()]);
+                }
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * Refunds part or all of a paid request through the provider.
+     *
+     * @param array<string, mixed> $input amount (pounds), reason, note, idempotency_key (from the staff screen)
+     */
+    public function refund(int $id, array $input, int $userId): PaymentRequest
+    {
+        $this->requireCap($userId, CAP_REFUND);
+        $request = $this->mustFind($id);
+        $provider = $this->requireProvider($request);
+
+        $clientKey = isset($input['idempotency_key']) ? (string) $input['idempotency_key'] : '';
+        if (!preg_match('/^[A-Za-z0-9-]{16,64}$/', $clientKey)) {
+            throw new ServiceException('invalid_idempotency_key', 'This form has expired. Please reload and try again.', 400);
+        }
+        $data = $this->validateRefund($input, $request);
+        $key = 'stj-refund:' . $clientKey;
+
+        $row = $this->repo->findRefundByKey($key);
+        if (!$row) {
+            if ($request->status !== PaymentRequest::STATUS_PAID) {
+                throw new ServiceException('not_paid', 'Only a paid request can be refunded.', 409);
+            }
+            $remaining = $request->amount_pence - $this->repo->reservedRefundPence($request->id);
+            if ($data['amount_pence'] > $remaining) {
+                throw new ValidationException(['amount' => $remaining > 0
+                    ? 'At most ' . Money::format($remaining) . ' can still be refunded.'
+                    : 'This payment has already been refunded in full (or a refund is in progress).']);
+            }
+            $insertId = $this->repo->insertRefund([
+                'request_id' => $request->id,
+                'idempotency_key' => $key,
+                'amount_pence' => $data['amount_pence'],
+                'reason' => $data['reason'],
+                'note' => $data['note'],
+                'status' => 'requested',
+                'created_by' => $userId,
+            ]);
+            $row = $this->repo->findRefundByKey($key);
+            if ($insertId !== null && $row && $this->repo->reservedRefundPence($request->id) > $request->amount_pence) {
+                // Another refund was reserved at the same moment: back out rather than risk refunding too much.
+                $this->repo->updateRefund((int) $row->id, ['status' => 'failed', 'last_error' => 'Another refund was being made at the same time.']);
+                throw new ServiceException('refund_conflict', 'Another refund for this payment was being made at the same time. Refresh and check before trying again.', 409);
+            }
+        }
+        if (!$row) {
+            throw new ServiceException('storage_error', 'The refund could not be saved. Please try again.', 500);
+        }
+        if ((int) $row->request_id !== $request->id || (int) $row->amount_pence !== $data['amount_pence']) {
+            throw new ServiceException('idempotency_mismatch', 'This refund form was already submitted with different details. Reload and start again.', 409);
+        }
+        switch ($row->status) {
+            case 'succeeded':
+            case 'pending':
+                return $request; // already done: a double click or a repeated submit
+            case 'failed':
+                throw new ServiceException('refund_failed', 'This refund was refused: ' . ($row->last_error ?: 'unknown error') . ' Reload to start a new one.', 409);
+        }
+
+        $providerKey = $request->providerIdempotencyKey('refund:' . $clientKey);
+        try {
+            $result = $provider->refund($request, (int) $row->amount_pence, (string) $row->reason, $providerKey);
+        } catch (ProviderException $e) {
+            if ($e->isDefinitive()) {
+                $this->repo->updateRefund((int) $row->id, ['status' => 'failed', 'last_error' => self::truncate($e->getMessage())]);
+                $this->repo->addEvent($request->id, 'refund_failed', $userId, ['amount_pence' => (int) $row->amount_pence, 'error' => $e->getMessage()]);
+                throw new ServiceException('refund_failed', 'The refund was refused: ' . $e->getMessage(), 409);
+            }
+            $this->repo->updateRefund((int) $row->id, ['status' => 'unconfirmed', 'last_error' => self::truncate($e->getMessage())]);
+            $this->repo->addEvent($request->id, 'refund_unconfirmed', $userId, ['amount_pence' => (int) $row->amount_pence, 'error' => $e->getMessage()]);
+            throw new ServiceException(
+                'refund_unconfirmed',
+                'The payment provider did not confirm the refund (' . $e->getMessage() . '). Press "Refund" again: it repeats the same request and cannot refund twice.',
+                502,
+                ['idempotency_key' => $clientKey]
+            );
+        }
+
+        $this->applyRefundResult((int) $row->id, $result);
+        $this->repo->addEvent($request->id, $result->status === RefundResult::STATUS_FAILED ? 'refund_failed' : 'refunded', $userId, [
+            'amount_pence' => $result->amountPence,
+            'reason' => (string) $row->reason,
+            'refund_id' => $result->id,
+            'status' => $result->status,
+        ]);
+        $this->repo->recomputeRefunded($request->id);
+        return $this->mustFind($request->id);
+    }
+
+    /**
+     * Brings the request's refunds in line with the provider, including refunds made in the provider's
+     * dashboard and status changes of pending refunds. Safe to call any number of times.
+     */
+    public function syncRefunds(PaymentRequest $request, ?int $userId, ?string $providerEventId): PaymentRequest
+    {
+        $provider = $this->requireProvider($request);
+        try {
+            $refunds = $provider->fetchRefunds($request);
+        } catch (ProviderException $e) {
+            throw new ServiceException('provider_error', 'Could not check the refunds: ' . $e->getMessage(), 502);
+        }
+        foreach ($refunds as $refund) {
+            $row = $this->repo->findRefundByProviderId($refund->id)
+                ?? ($refund->key !== null ? $this->findRefundRowForProviderKey($request, $refund->key) : null);
+            if ($row) {
+                if ($row->status !== $refund->status || $row->provider_refund_id !== $refund->id) {
+                    $this->applyRefundResult((int) $row->id, $refund);
+                }
+                continue;
+            }
+            $this->repo->insertRefund([
+                'request_id' => $request->id,
+                'idempotency_key' => 'provider:' . $refund->id,
+                'amount_pence' => $refund->amountPence,
+                'reason' => 'other',
+                'note' => 'Made in the ' . $provider->label() . ' dashboard',
+                'status' => $refund->status,
+                'provider_refund_id' => $refund->id,
+                'created_by' => null,
+            ]);
+            $this->repo->addEvent($request->id, 'refund_found', $userId, [
+                'amount_pence' => $refund->amountPence,
+                'refund_id' => $refund->id,
+                'status' => $refund->status,
+            ], $providerEventId !== null ? $providerEventId . ':' . $refund->id : null);
+        }
+        $this->repo->recomputeRefunded($request->id);
+        return $this->mustFind($request->id);
+    }
+
     public function findByProviderLink(string $provider, string $linkId): ?PaymentRequest
     {
         return $this->repo->findByProviderLinkId($provider, $linkId);
@@ -375,7 +562,7 @@ final class PaymentRequestService
         return $this->mustFind($request->id);
     }
 
-    private function cancelRequest(PaymentRequest $request, int $userId): void
+    private function cancelRequest(PaymentRequest $request, ?int $userId, string $event = 'cancelled'): void
     {
         switch ($request->status) {
             case PaymentRequest::STATUS_CANCELLED:
@@ -390,7 +577,7 @@ final class PaymentRequestService
                 );
             case PaymentRequest::STATUS_FAILED:
                 if ($this->repo->transition($request->id, [PaymentRequest::STATUS_FAILED], ['status' => PaymentRequest::STATUS_CANCELLED, 'cancelled_at' => Repository::now()])) {
-                    $this->repo->addEvent($request->id, 'cancelled', $userId);
+                    $this->repo->addEvent($request->id, $event, $userId);
                 }
                 return;
         }
@@ -413,7 +600,7 @@ final class PaymentRequestService
         }
 
         if ($this->repo->transition($request->id, [PaymentRequest::STATUS_ACTIVE], ['status' => PaymentRequest::STATUS_CANCELLED, 'cancelled_at' => Repository::now()])) {
-            $this->repo->addEvent($request->id, 'cancelled', $userId, ['link_id' => $request->provider_link_id]);
+            $this->repo->addEvent($request->id, $event, $userId, ['link_id' => $request->provider_link_id]);
         }
     }
 
@@ -429,9 +616,54 @@ final class PaymentRequestService
         return $fresh;
     }
 
+    /** Our refund rows store "stj-refund:<client key>"; the provider echoes the provider idempotency key. */
+    private function findRefundRowForProviderKey(PaymentRequest $request, string $providerKey): ?object
+    {
+        $prefix = 'stj:' . $request->idempotency_key . ':' . $request->attempt . ':refund:';
+        return str_starts_with($providerKey, $prefix) ? $this->repo->findRefundByKey('stj-refund:' . substr($providerKey, strlen($prefix))) : null;
+    }
+
+    private function applyRefundResult(int $rowId, RefundResult $result): void
+    {
+        $this->repo->updateRefund($rowId, [
+            'status' => $result->status,
+            'provider_refund_id' => $result->id,
+            'last_error' => $result->status === RefundResult::STATUS_FAILED ? 'The payment provider reported the refund as failed.' : null,
+        ]);
+    }
+
     /**
      * @param array<string, mixed> $input
-     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool}
+     * @return array{amount_pence: int, reason: string, note: ?string}
+     */
+    private function validateRefund(array $input, PaymentRequest $request): array
+    {
+        $errors = [];
+        $pence = Money::parseToPence((string) ($input['amount'] ?? ''));
+        if ($pence === null || $pence < 1) {
+            $errors['amount'] = 'Enter the amount to refund in pounds, for example 25.00.';
+        } elseif ($pence > $request->amount_pence) {
+            $errors['amount'] = 'A refund cannot be more than the payment (' . Money::format($request->amount_pence) . ').';
+        }
+        $reason = (string) ($input['reason'] ?? '');
+        if (!isset(self::REFUND_REASONS[$reason])) {
+            $errors['reason'] = 'Choose a reason.';
+        }
+        $note = trim(preg_replace('/\s+/', ' ', (string) ($input['note'] ?? '')) ?? '');
+        if (mb_strlen($note) > 200) {
+            $errors['note'] = 'Keep the note under 200 characters.';
+        } elseif ($reason === 'other' && $note === '') {
+            $errors['note'] = 'Say briefly why this payment is being refunded.';
+        }
+        if ($errors) {
+            throw new ValidationException($errors);
+        }
+        return ['amount_pence' => (int) $pence, 'reason' => $reason, 'note' => $note !== '' ? $note : null];
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int}
      */
     public function validate(array $input): array
     {
@@ -464,6 +696,12 @@ final class PaymentRequestService
             $errors['email'] = 'Enter a valid email address, or leave it blank.';
         }
 
+        $expiry = $input['expires_in_days'] ?? self::DEFAULT_EXPIRY_DAYS;
+        $expiry = is_numeric($expiry) ? (int) $expiry : -1;
+        if (!in_array($expiry, self::EXPIRY_OPTIONS, true)) {
+            $errors['expires_in_days'] = 'Choose how long the link stays valid.';
+        }
+
         $approved = filter_var($input['secretary_approved'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if (RequestType::isValid($type) && RequestType::requiresSecretaryApproval($type) && !$approved) {
             $errors['secretary_approved'] = 'Confirm that the Club Secretary has approved this new membership.';
@@ -479,6 +717,7 @@ final class PaymentRequestService
             'amount_pence' => (int) $pence,
             'email' => $email !== '' ? strtolower($email) : null,
             'secretary_approved' => (bool) $approved,
+            'expires_in_days' => $expiry,
         ];
     }
 

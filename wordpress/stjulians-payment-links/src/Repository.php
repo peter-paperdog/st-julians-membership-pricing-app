@@ -227,4 +227,115 @@ final class Repository
         }
         return $out;
     }
+
+    /** @return PaymentRequest[] Active requests whose expiry time has passed, oldest first. */
+    public function findExpired(int $limit = 50): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= %s ORDER BY expires_at LIMIT %d",
+            self::now(),
+            $limit
+        ));
+        return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
+    }
+
+    public function findByPaymentRef(string $provider, string $paymentRef): ?PaymentRequest
+    {
+        global $wpdb;
+        $row = $wpdb->get_row($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . ' WHERE provider = %s AND provider_payment_ref = %s',
+            $provider,
+            $paymentRef
+        ));
+        return $row ? PaymentRequest::fromRow($row) : null;
+    }
+
+    /** @return object|null A row of the refunds table. */
+    public function findRefundByKey(string $key): ?object
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Schema::refundsTable() . ' WHERE idempotency_key = %s', $key)) ?: null;
+    }
+
+    /** @return object|null */
+    public function findRefundByProviderId(string $providerRefundId): ?object
+    {
+        global $wpdb;
+        return $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . Schema::refundsTable() . ' WHERE provider_refund_id = %s', $providerRefundId)) ?: null;
+    }
+
+    /**
+     * Returns null if the idempotency key (or provider refund id) already exists.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function insertRefund(array $data): ?int
+    {
+        global $wpdb;
+        $now = self::now();
+        $data += ['created_at' => $now, 'updated_at' => $now];
+        $suppress = $wpdb->suppress_errors(true);
+        $ok = $wpdb->insert(Schema::refundsTable(), $data);
+        $wpdb->suppress_errors($suppress);
+        return $ok ? (int) $wpdb->insert_id : null;
+    }
+
+    /** @param array<string, mixed> $set */
+    public function updateRefund(int $id, array $set): bool
+    {
+        global $wpdb;
+        $set['updated_at'] = self::now();
+        $suppress = $wpdb->suppress_errors(true);
+        $ok = $wpdb->update(Schema::refundsTable(), $set, ['id' => $id]);
+        $wpdb->suppress_errors($suppress);
+        return $ok !== false;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    public function refunds(int $requestId): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . Schema::refundsTable() . ' WHERE request_id = %d ORDER BY id', $requestId));
+        $out = [];
+        foreach ($rows ?: [] as $row) {
+            $user = $row->created_by ? get_userdata((int) $row->created_by) : null;
+            $out[] = [
+                'id' => (int) $row->id,
+                'amount_pence' => (int) $row->amount_pence,
+                'amount_formatted' => Money::format((int) $row->amount_pence),
+                'reason' => $row->reason,
+                'note' => $row->note,
+                'status' => $row->status,
+                'provider_refund_id' => $row->provider_refund_id,
+                'created_by' => $user ? $user->display_name : null,
+                'created_at' => gmdate('c', (int) strtotime($row->created_at . ' UTC')),
+                'last_error' => $row->last_error,
+            ];
+        }
+        return $out;
+    }
+
+    /** Pence refunded or being refunded: every refund row except failed ones. Guards against refunding too much. */
+    public function reservedRefundPence(int $requestId): int
+    {
+        global $wpdb;
+        return (int) $wpdb->get_var($wpdb->prepare(
+            'SELECT COALESCE(SUM(amount_pence), 0) FROM ' . Schema::refundsTable() . " WHERE request_id = %d AND status <> 'failed'",
+            $requestId
+        ));
+    }
+
+    /** Recomputes refunded_pence from the refunds the provider has accepted (so it is idempotent). */
+    public function recomputeRefunded(int $requestId): void
+    {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare(
+            'UPDATE ' . Schema::requestsTable() . ' SET refunded_pence = (SELECT COALESCE(SUM(amount_pence), 0) FROM ' . Schema::refundsTable()
+            . " WHERE request_id = %d AND status IN ('succeeded','pending')), updated_at = %s WHERE id = %d",
+            $requestId,
+            self::now(),
+            $requestId
+        ));
+    }
 }

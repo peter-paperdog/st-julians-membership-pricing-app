@@ -11,10 +11,18 @@ describe('format', () => {
   it('labels every event the plugin records', () => {
     for (const e of ['created', 'link_created', 'create_failed', 'create_unconfirmed', 'retry', 'replace_failed', 'cancelled',
       'status_checked', 'paid', 'paid_after_cancel', 'payment_mismatch', 'duplicate_payment', 'deactivate_after_payment_failed',
-      'email_sent', 'email_failed', 'checkout_completed_unpaid', 'mode_mismatch']) {
+      'email_sent', 'email_failed', 'checkout_completed_unpaid', 'mode_mismatch', 'expired', 'expire_failed', 'refunded',
+      'refund_failed', 'refund_unconfirmed', 'refund_found']) {
       expect(eventLabel(e)).withContext(e).not.toContain('_');
     }
     expect(eventLabel('some_new_event')).toBe('some new event');
+  });
+
+  it('shows refunds and expiry in the status', () => {
+    expect(statusLabel(request({status: 'paid', amount_pence: 1000, refunded_pence: 1000}))).toBe('Refunded');
+    expect(statusLabel(request({status: 'paid', amount_pence: 1000, refunded_pence: 400}))).toContain('part refunded');
+    expect(statusClass(request({status: 'paid', amount_pence: 1000, refunded_pence: 400}))).toContain('partly-refunded');
+    expect(statusLabel(request({status: 'active', expired: true}))).toBe('Expired');
   });
 
   it('flags events that need someone to act', () => {

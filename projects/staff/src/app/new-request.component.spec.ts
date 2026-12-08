@@ -25,7 +25,7 @@ describe('NewRequestComponent', () => {
   afterEach(() => http.verify());
 
   function fill(type = 'booking_deposit'): void {
-    component.form = {request_type: type, member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true};
+    component.form = {request_type: type, member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true, expires_in_days: 30};
   }
 
   function createButton(): HTMLButtonElement {
@@ -38,6 +38,7 @@ describe('NewRequestComponent', () => {
     component.review();
     const req = http.expectOne(r => r.url.endsWith('/requests/preview'));
     expect(req.request.body.secretary_approved).toBeFalse();
+    expect(req.request.body.expires_in_days).toBe(30);
     req.flush(preview());
   });
 

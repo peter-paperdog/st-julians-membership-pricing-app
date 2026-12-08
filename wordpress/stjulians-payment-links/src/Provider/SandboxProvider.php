@@ -65,6 +65,33 @@ final class SandboxProvider implements Provider
         return true;
     }
 
+    public function refund(PaymentRequest $request, int $amountPence, string $reason, string $idempotencyKey): RefundResult
+    {
+        $option = 'stj_sbx_refund_' . md5($idempotencyKey);
+        $refund = ['id' => 'sbxre_' . bin2hex(random_bytes(8)), 'amount' => $amountPence, 'key' => $idempotencyKey];
+        if (!add_option($option, $refund, '', false)) {
+            $refund = (array) get_option($option); // same key: replay the earlier refund
+        } else {
+            $all = (array) get_option(self::refundsOption($request), []);
+            $all[] = $refund;
+            update_option(self::refundsOption($request), $all, false);
+        }
+        return new RefundResult($refund['id'], (int) $refund['amount'], RefundResult::STATUS_SUCCEEDED, $refund['key']);
+    }
+
+    public function fetchRefunds(PaymentRequest $request): array
+    {
+        return array_map(
+            static fn (array $r) => new RefundResult($r['id'], (int) $r['amount'], RefundResult::STATUS_SUCCEEDED, $r['key'] ?? null),
+            (array) get_option(self::refundsOption($request), [])
+        );
+    }
+
+    private static function refundsOption(PaymentRequest $request): string
+    {
+        return 'stj_sbx_refunds_' . md5((string) $request->provider_payment_ref);
+    }
+
     /** @return array<string, mixed>|null */
     public static function link(string $linkId): ?array
     {

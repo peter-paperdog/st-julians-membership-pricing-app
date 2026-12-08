@@ -15,6 +15,9 @@
 .stj-paylinks-wrap .stj-badge--failed,
 .stj-paylinks-wrap .stj-badge--unconfirmed { background: #fcdcdc; color: #8a1f1f; }
 .stj-paylinks-wrap .stj-badge--creating { background: #fcf0d0; color: #6b4a00; }
+.stj-paylinks-wrap .stj-badge--refunded,
+.stj-paylinks-wrap .stj-badge--expired { background: #e6e6e6; color: #3c434a; }
+.stj-paylinks-wrap .stj-badge--partly-refunded { background: #e8e3f5; color: #3d2a7a; }
 .stj-paylinks-wrap .stj-badge--test { background: #fcf0d0; color: #6b4a00; }
 .stj-paylinks-wrap .stj-badge--live { background: #d1f0d9; color: #0f5a26; }
 

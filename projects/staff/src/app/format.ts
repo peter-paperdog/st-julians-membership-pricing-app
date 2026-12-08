@@ -11,11 +11,25 @@ export function statusLabel(r: PaymentRequest): string {
   if (r.status === 'creating') {
     return r.unconfirmed ? 'Not confirmed' : 'Creating…';
   }
+  if (r.status === 'paid' && r.refunded_pence > 0) {
+    return r.refunded_pence >= r.amount_pence ? 'Refunded' : 'Paid · part refunded';
+  }
+  if (r.status === 'active' && r.expired) {
+    return 'Expired';
+  }
   return {active: 'Awaiting payment', failed: 'Failed', paid: 'Paid', cancelled: 'Cancelled'}[r.status];
 }
 
 export function statusClass(r: PaymentRequest): string {
-  return 'stj-badge stj-badge--' + (r.status === 'creating' && r.unconfirmed ? 'unconfirmed' : r.status);
+  let modifier: string = r.status;
+  if (r.status === 'creating' && r.unconfirmed) {
+    modifier = 'unconfirmed';
+  } else if (r.status === 'paid' && r.refunded_pence > 0) {
+    modifier = r.refunded_pence >= r.amount_pence ? 'refunded' : 'partly-refunded';
+  } else if (r.status === 'active' && r.expired) {
+    modifier = 'expired';
+  }
+  return 'stj-badge stj-badge--' + modifier;
 }
 
 const EVENT_LABELS: Record<string, string> = {
@@ -36,7 +50,34 @@ const EVENT_LABELS: Record<string, string> = {
   email_failed: 'Email could not be sent',
   checkout_completed_unpaid: 'Checkout completed, payment still processing',
   mode_mismatch: 'Ignored a provider notice from the wrong mode (test/live)',
+  expired: 'Link expired and deactivated',
+  expire_failed: 'Could not deactivate the expired link: will try again',
+  refunded: 'Refund made',
+  refund_failed: 'Refund refused',
+  refund_unconfirmed: 'Refund not confirmed by the provider: press Refund again',
+  refund_found: 'Refund found at the provider (made in its dashboard)',
 };
+
+const REFUND_STATUS_LABELS: Record<string, string> = {
+  requested: 'In progress',
+  unconfirmed: 'Not confirmed',
+  pending: 'Pending',
+  succeeded: 'Refunded',
+  failed: 'Failed',
+};
+
+export function refundStatusLabel(status: string): string {
+  return REFUND_STATUS_LABELS[status] ?? status;
+}
+
+export function pounds(pence: number): string {
+  return new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'}).format(pence / 100);
+}
+
+/** "14 days", or "No expiry" for 0. */
+export function expiryLabel(days: number): string {
+  return days === 0 ? 'No expiry' : `${days} days`;
+}
 
 export function eventLabel(event: string): string {
   return EVENT_LABELS[event] ?? event.replace(/_/g, ' ');
@@ -45,5 +86,6 @@ export function eventLabel(event: string): string {
 /** Events that need a person to act on them. */
 export function isWarningEvent(event: string): boolean {
   return ['paid_after_cancel', 'payment_mismatch', 'duplicate_payment', 'create_failed', 'replace_failed',
-    'email_failed', 'deactivate_after_payment_failed', 'create_unconfirmed', 'mode_mismatch'].includes(event);
+    'email_failed', 'deactivate_after_payment_failed', 'create_unconfirmed', 'mode_mismatch', 'expire_failed', 'refund_failed',
+    'refund_unconfirmed'].includes(event);
 }

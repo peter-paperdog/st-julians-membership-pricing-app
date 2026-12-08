@@ -133,6 +133,37 @@ final class StripeWebhookTest extends TestCase
         $this->assertSame(PaymentRequest::STATUS_ACTIVE, $this->service->repository()->find($r->id)->status);
     }
 
+    public function testRefundEventsSyncFromTheApi(): void
+    {
+        $r = $this->stripeRequest();
+        $paid = $this->service->recordPayment($r, $this->provider->pay($r->provider_link_id, 92500), 'test', null);
+        // Matching is by the stored payment reference; this FakeProvider is not "stripe", so point the service at it.
+        $this->provider->dashboardRefund($paid->provider_payment_ref, 2500);
+
+        $body = (string) wp_json_encode(['id' => 'evt_ref_1', 'type' => 'charge.refunded', 'livemode' => false,
+            'data' => ['object' => ['id' => 'ch_1', 'object' => 'charge', 'payment_intent' => $paid->provider_payment_ref, 'amount_refunded' => 999999]]]);
+        $service = new \StJulians\PaymentLinks\PaymentRequestService($this->service->repository(), new class ($this->provider) implements \StJulians\PaymentLinks\Provider\Provider {
+            public function __construct(private \StJulians\PaymentLinks\Tests\Support\FakeProvider $fake) {}
+            public function id(): string { return 'stripe'; }
+            public function label(): string { return 'Stripe'; }
+            public function mode(): string { return 'test'; }
+            public function createLink(PaymentRequest $r): \StJulians\PaymentLinks\Provider\LinkResult { return $this->fake->createLink($r); }
+            public function deactivateLink(PaymentRequest $r): void { $this->fake->deactivateLink($r); }
+            public function fetchPayment(PaymentRequest $r): ?\StJulians\PaymentLinks\Provider\PaymentResult { return $this->fake->fetchPayment($r); }
+            public function canSafelyRepeat(PaymentRequest $r): bool { return true; }
+            public function refund(PaymentRequest $r, int $a, string $why, string $k): \StJulians\PaymentLinks\Provider\RefundResult { return $this->fake->refund($r, $a, $why, $k); }
+            public function fetchRefunds(PaymentRequest $r): array { return $this->fake->fetchRefunds($r); }
+        });
+        $req = new \WP_REST_Request('POST', '/stj-payment-links/v1/webhooks/stripe');
+        $req->set_body($body);
+        $req->set_header('stripe-signature', self::sign($body, time()));
+        $res = (new StripeWebhookController($service))->handle($req);
+
+        $this->assertSame(200, $res->get_status());
+        $this->assertSame(2500, $this->service->repository()->find($r->id)->refunded_pence, 'amount comes from the API, not the event');
+        $this->assertContains('refund_found', $this->eventNames($r->id));
+    }
+
     private function defineSecret(): void
     {
         if (!defined('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET')) {

@@ -1,7 +1,7 @@
 import {Injectable, inject} from '@angular/core';
 import {HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpParams} from '@angular/common/http';
 import {Observable, catchError, throwError} from 'rxjs';
-import {ApiError, PaymentRequestDetail, Preview, RequestForm, RequestList, StaffConfig} from './models';
+import {ApiError, PaymentRequestDetail, Preview, RefundForm, RequestForm, RequestList, StaffConfig} from './models';
 
 /** Rendered by AdminPage.php into the admin screen before the app loads. */
 interface BootConfig {
@@ -62,6 +62,10 @@ export class ApiService {
 
   action(id: number, action: RequestAction): Observable<PaymentRequestDetail> {
     return this.wrap(this.http.post<PaymentRequestDetail>(`${this.root}requests/${id}/${action}`, {}));
+  }
+
+  refund(id: number, form: RefundForm, idempotencyKey: string): Observable<PaymentRequestDetail> {
+    return this.wrap(this.http.post<PaymentRequestDetail>(`${this.root}requests/${id}/refund`, {...form, idempotency_key: idempotencyKey}));
   }
 
   private wrap<T>(call: Observable<T>): Observable<T> {

@@ -41,6 +41,10 @@ final class PaymentRequest
     public ?string $locked_until;
     public ?string $paid_at;
     public ?string $cancelled_at;
+    /** After this (UTC) the link is deactivated by the expiry job and the pay page stops forwarding. */
+    public ?string $expires_at;
+    /** Refunds that succeeded or are on their way back to the member. */
+    public int $refunded_pence;
     public ?string $last_error;
 
     public static function fromRow(object $row): self
@@ -70,6 +74,8 @@ final class PaymentRequest
         $r->locked_until = $row->locked_until ?: null;
         $r->paid_at = $row->paid_at ?: null;
         $r->cancelled_at = $row->cancelled_at ?: null;
+        $r->expires_at = ($row->expires_at ?? null) ?: null;
+        $r->refunded_pence = (int) ($row->refunded_pence ?? 0);
         $r->last_error = $row->last_error ?: null;
         return $r;
     }
@@ -77,6 +83,17 @@ final class PaymentRequest
     public function isOpen(): bool
     {
         return in_array($this->status, self::OPEN_STATUSES, true);
+    }
+
+    public function isExpired(?int $now = null): bool
+    {
+        return $this->expires_at !== null && strtotime($this->expires_at . ' UTC') <= ($now ?? time());
+    }
+
+    /** What can still be refunded, ignoring refunds that are in progress (see Repository::reservedRefundPence). */
+    public function refundablePence(): int
+    {
+        return $this->status === self::STATUS_PAID ? max(0, $this->amount_pence - $this->refunded_pence) : 0;
     }
 
     /** A 'creating' row whose lock has expired: the provider call may or may not have succeeded. */
@@ -142,6 +159,11 @@ final class PaymentRequest
             'created_at' => self::isoUtc($this->created_at),
             'paid_at' => self::isoUtc($this->paid_at),
             'cancelled_at' => self::isoUtc($this->cancelled_at),
+            'expires_at' => self::isoUtc($this->expires_at),
+            'expired' => $this->isExpired(),
+            'refunded_pence' => $this->refunded_pence,
+            'refunded_formatted' => Money::format($this->refunded_pence),
+            'refundable_pence' => $this->refundablePence(),
             'last_error' => $this->last_error,
         ];
     }

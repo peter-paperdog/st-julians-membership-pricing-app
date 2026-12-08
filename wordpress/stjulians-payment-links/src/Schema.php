@@ -4,13 +4,19 @@ namespace StJulians\PaymentLinks;
 
 final class Schema
 {
-    public const VERSION = '1';
+    public const VERSION = '2';
     public const VERSION_OPTION = 'stj_paylinks_schema_version';
 
     public static function requestsTable(): string
     {
         global $wpdb;
         return $wpdb->prefix . 'stj_payment_requests';
+    }
+
+    public static function refundsTable(): string
+    {
+        global $wpdb;
+        return $wpdb->prefix . 'stj_payment_refunds';
     }
 
     public static function eventsTable(): string
@@ -54,6 +60,8 @@ final class Schema
   locked_until datetime DEFAULT NULL,
   paid_at datetime DEFAULT NULL,
   cancelled_at datetime DEFAULT NULL,
+  expires_at datetime DEFAULT NULL,
+  refunded_pence int(10) unsigned NOT NULL DEFAULT 0,
   last_error varchar(255) DEFAULT NULL,
   PRIMARY KEY  (id),
   UNIQUE KEY public_id (public_id),
@@ -61,7 +69,30 @@ final class Schema
   UNIQUE KEY pay_token (pay_token),
   KEY member_lookup (request_type,member_reference),
   KEY provider_link (provider_link_id),
-  KEY status (status)
+  KEY status (status),
+  KEY expiry (status,expires_at)
+) {$charset};");
+
+        // One row per refund attempt. The idempotency key comes from the staff screen, so a double click
+        // or a retry after an unclear provider response cannot refund twice.
+        $refunds = self::refundsTable();
+        dbDelta("CREATE TABLE {$refunds} (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  request_id bigint(20) unsigned NOT NULL,
+  idempotency_key varchar(80) NOT NULL,
+  amount_pence int(10) unsigned NOT NULL,
+  reason varchar(32) NOT NULL,
+  note varchar(255) DEFAULT NULL,
+  status varchar(20) NOT NULL,
+  provider_refund_id varchar(128) DEFAULT NULL,
+  created_by bigint(20) unsigned DEFAULT NULL,
+  created_at datetime NOT NULL,
+  updated_at datetime NOT NULL,
+  last_error varchar(255) DEFAULT NULL,
+  PRIMARY KEY  (id),
+  UNIQUE KEY idempotency_key (idempotency_key),
+  UNIQUE KEY provider_refund_id (provider_refund_id),
+  KEY request_id (request_id)
 ) {$charset};");
 
         dbDelta("CREATE TABLE {$events} (

@@ -7,6 +7,7 @@ use StJulians\PaymentLinks\Provider\LinkResult;
 use StJulians\PaymentLinks\Provider\PaymentResult;
 use StJulians\PaymentLinks\Provider\Provider;
 use StJulians\PaymentLinks\Provider\ProviderException;
+use StJulians\PaymentLinks\Provider\RefundResult;
 
 /**
  * Behaves like an idempotent provider: the same idempotency key returns the same link.
@@ -29,6 +30,15 @@ final class FakeProvider implements Provider
     public bool $failDeactivate = false;
     public bool $failFetch = false;
     public bool $safeToRepeat = true;
+    /** @var array<string, RefundResult> idempotency key => refund */
+    public array $refundsByKey = [];
+    /** @var array<string, RefundResult[]> payment ref => refunds (as the provider holds them) */
+    public array $refunds = [];
+    /** @var string[] */
+    public array $refundCalls = [];
+    /** @var array<int, array{0: string, 1: bool, 2: bool}> queued [message, definitive, refundedAnyway] */
+    public array $failNextRefund = [];
+    public string $refundStatus = RefundResult::STATUS_SUCCEEDED;
 
     public function id(): string
     {
@@ -79,6 +89,43 @@ final class FakeProvider implements Provider
     public function canSafelyRepeat(PaymentRequest $request): bool
     {
         return $this->safeToRepeat;
+    }
+
+    public function refund(PaymentRequest $request, int $amountPence, string $reason, string $idempotencyKey): RefundResult
+    {
+        $this->refundCalls[] = $idempotencyKey;
+        if ($this->failNextRefund) {
+            [$message, $definitive, $refundedAnyway] = array_shift($this->failNextRefund);
+            if ($refundedAnyway) {
+                $this->rememberRefund($request, $amountPence, $idempotencyKey);
+            }
+            throw new ProviderException($message, $definitive);
+        }
+        return $this->rememberRefund($request, $amountPence, $idempotencyKey);
+    }
+
+    public function fetchRefunds(PaymentRequest $request): array
+    {
+        if ($this->failFetch) {
+            throw new ProviderException('Provider unreachable', false);
+        }
+        return $this->refunds[(string) $request->provider_payment_ref] ?? [];
+    }
+
+    /** Simulates a refund made directly in the provider's dashboard. */
+    public function dashboardRefund(string $paymentRef, int $amountPence, string $status = RefundResult::STATUS_SUCCEEDED): RefundResult
+    {
+        return $this->refunds[$paymentRef][] = new RefundResult('re_dash_' . count($this->refunds[$paymentRef] ?? []), $amountPence, $status);
+    }
+
+    private function rememberRefund(PaymentRequest $request, int $amountPence, string $key): RefundResult
+    {
+        if (!isset($this->refundsByKey[$key])) {
+            $refund = new RefundResult('re_' . substr(md5($key), 0, 12), $amountPence, $this->refundStatus, $key);
+            $this->refundsByKey[$key] = $refund;
+            $this->refunds[(string) $request->provider_payment_ref][] = $refund;
+        }
+        return $this->refundsByKey[$key];
     }
 
     /** Simulates the member paying (what the provider would record). */

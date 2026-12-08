@@ -101,6 +101,28 @@ final class RestApiTest extends TestCase
         $this->assertSame(2, $this->rest('GET', '/requests', ['status' => 'bogus'])->get_data()['total'], 'unknown status = no filter');
     }
 
+    public function testRefundEndpointNeedsTheRefundCapability(): void
+    {
+        $r = $this->service->create(self::form(), $this->staff);
+        $this->service->recordPayment($r, $this->provider->pay($r->provider_link_id, 92500), 'test', null);
+        $body = ['amount' => '10.00', 'reason' => 'duplicate', 'idempotency_key' => wp_generate_uuid4()];
+
+        (new \WP_User($this->staff))->remove_cap('stj_refund_payment_links');
+        wp_set_current_user(0);
+        wp_set_current_user($this->staff);
+        $this->assertSame(403, $this->rest('POST', "/requests/{$r->id}/refund", $body)->get_status());
+        $this->assertFalse($this->rest('GET', '/config')->get_data()['can_refund']);
+
+        (new \WP_User($this->staff))->add_cap('stj_refund_payment_links');
+        wp_set_current_user(0);
+        wp_set_current_user($this->staff);
+        $res = $this->rest('POST', "/requests/{$r->id}/refund", $body);
+        $this->assertSame(200, $res->get_status(), wp_json_encode($res->get_data()));
+        $this->assertSame(1000, $res->get_data()['refunded_pence']);
+        $this->assertSame('succeeded', $res->get_data()['refunds'][0]['status']);
+        (new \WP_User($this->staff))->remove_cap('stj_refund_payment_links');
+    }
+
     public function testUnknownRequestIs404(): void
     {
         wp_set_current_user($this->staff);

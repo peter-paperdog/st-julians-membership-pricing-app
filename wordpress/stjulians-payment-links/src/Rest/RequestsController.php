@@ -15,6 +15,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 use const StJulians\PaymentLinks\CAP_MANAGE;
+use const StJulians\PaymentLinks\CAP_REFUND;
 use const StJulians\PaymentLinks\CAP_VIEW;
 
 /**
@@ -56,6 +57,10 @@ final class RequestsController
         register_rest_route(self::NS, '/requests/(?P<id>\d+)', [
             'methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'get'], 'args' => $id,
         ]);
+        $refund = static fn () => current_user_can(CAP_REFUND);
+        register_rest_route(self::NS, '/requests/(?P<id>\d+)/refund', [
+            'methods' => 'POST', 'permission_callback' => $refund, 'callback' => [$this, 'refund'], 'args' => $id,
+        ]);
         foreach (['cancel' => $manage, 'retry' => $manage, 'refresh' => $view, 'send-email' => $manage] as $action => $perm) {
             register_rest_route(self::NS, '/requests/(?P<id>\d+)/' . $action, [
                 'methods' => 'POST', 'permission_callback' => $perm, 'callback' => [$this, 'action'], 'args' => $id,
@@ -75,6 +80,10 @@ final class RequestsController
             'max_amount_pence' => Money::maxPence(),
             'can_manage' => current_user_can(CAP_MANAGE),
             'can_send_email' => current_user_can(CAP_MANAGE),
+            'can_refund' => current_user_can(CAP_REFUND),
+            'refund_reasons' => PaymentRequestService::REFUND_REASONS,
+            'expiry_options' => PaymentRequestService::EXPIRY_OPTIONS,
+            'default_expiry_days' => PaymentRequestService::DEFAULT_EXPIRY_DAYS,
         ]));
     }
 
@@ -127,6 +136,17 @@ final class RequestsController
     }
 
     /** @return WP_REST_Response|WP_Error */
+    public function refund(WP_REST_Request $request)
+    {
+        return $this->handle(fn () => $this->detail($this->service()->refund((int) $request['id'], [
+            'amount' => (string) $request->get_param('amount'),
+            'reason' => (string) $request->get_param('reason'),
+            'note' => (string) $request->get_param('note'),
+            'idempotency_key' => (string) $request->get_param('idempotency_key'),
+        ], get_current_user_id())));
+    }
+
+    /** @return WP_REST_Response|WP_Error */
     public function action(WP_REST_Request $request)
     {
         $id = (int) $request['id'];
@@ -151,6 +171,7 @@ final class RequestsController
     {
         $data = $r->toArray();
         $data['events'] = $this->service()->repository()->events($r->id);
+        $data['refunds'] = $this->service()->repository()->refunds($r->id);
         if ($r->status === PaymentRequest::STATUS_ACTIVE) {
             $mail = EmailTemplate::build($r);
             $data['email_subject'] = $mail['subject'];
@@ -168,6 +189,7 @@ final class RequestsController
             'amount' => (string) $request->get_param('amount'),
             'email' => (string) $request->get_param('email'),
             'secretary_approved' => $request->get_param('secretary_approved'),
+            'expires_in_days' => $request->get_param('expires_in_days') ?? PaymentRequestService::DEFAULT_EXPIRY_DAYS,
         ];
     }
 

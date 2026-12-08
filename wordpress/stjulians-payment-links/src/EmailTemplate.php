@@ -15,6 +15,7 @@ final class EmailTemplate
         $refLabel = RequestType::referenceLabel($r->request_type);
         $amount = Money::format($r->amount_pence);
         $url = $r->payPageUrl();
+        $until = $r->expires_at ? 'The link is valid until ' . \StJulians\PaymentLinks\PublicPage\PayPage::date($r->expires_at) . '.' : '';
 
         $subject = sprintf('%s – payment request for your %s (%s)', $club, $purpose, $r->public_id);
 
@@ -29,6 +30,7 @@ final class EmailTemplate
             '',
             'Pay securely: ' . $url,
             '',
+            ...($until !== '' ? [$until, ''] : []),
             'The link opens a page on the club website, which takes you to our payment provider\'s secure checkout. It can be used for one payment only, and the club never sees your card details.',
             '',
             'If you have any questions, please reply to this email.',
@@ -52,6 +54,7 @@ final class EmailTemplate
             . self::row('Amount', $amount . ' (GBP)')
             . '</table>'
             . '<p style="margin:0 0 24px;"><a href="' . esc_url($url) . '" style="display:inline-block;background:#204232;color:#ffffff;text-decoration:none;padding:13px 22px;font-weight:600;">Pay ' . $e($amount) . ' securely</a></p>'
+            . ($until !== '' ? '<p style="margin:0 0 16px;"><strong>' . $e($until) . '</strong></p>' : '')
             . '<p style="margin:0 0 16px;font-size:13px;color:#4d5f57;">If the button does not work, copy this address into your browser:<br><a href="' . esc_url($url) . '" style="color:#204232;word-break:break-all;">' . $e($url) . '</a></p>'
             . '<p style="margin:0 0 16px;font-size:13px;color:#4d5f57;">The link opens a page on the club website, which takes you to our payment provider\'s secure checkout. It can be used for one payment only, and the club never sees your card details.</p>'
             . '<p style="margin:0 0 16px;">If you have any questions, please reply to this email.</p>'

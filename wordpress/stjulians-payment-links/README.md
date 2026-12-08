@@ -22,11 +22,12 @@ provider's page (Stripe Payment Links); the club site never sees card details.
 2. Copy the `stjulians-payment-links` folder to `wp-content/plugins/`, without `vendor/`, `tests/`,
    `.phpunit.result.cache`, `composer.*` or `phpunit.xml.dist`. The plugin has no runtime Composer dependencies.
 3. Add the configuration below to `wp-config.php`. Secrets live only there, never in the database.
-4. Activate the plugin. Activation creates two tables (`wp_stj_payment_requests`, `wp_stj_payment_request_events`)
-   and gives administrators both capabilities.
+4. Activate the plugin. Activation creates three tables (`wp_stj_payment_requests`, `wp_stj_payment_request_events`,
+   `wp_stj_payment_refunds`), gives administrators all three capabilities and schedules the hourly expiry job.
+   Updating an active plugin migrates the tables and grants new capabilities on the next page load.
 5. In Stripe, add a webhook endpoint `https://<site>/wp-json/stj-payment-links/v1/webhooks/stripe` for the
-   `checkout.session.completed` and `checkout.session.async_payment_succeeded` events, and put its signing
-   secret in `wp-config.php`.
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`, `refund.created`
+   and `refund.updated` events, and put its signing secret in `wp-config.php`.
 
 ### wp-config.php
 
@@ -48,8 +49,8 @@ define('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET', 'whsec_…');
 
 A live key without `STJ_PAYLINKS_ALLOW_LIVE` is refused, and the staff screen says why.
 The plugin creates a Price (with an inline Product) and a Payment Link for each request, deactivates
-links, and lists Checkout Sessions. So a restricted Stripe key needs write access to Prices, Products and
-Payment Links, and read access to Checkout Sessions.
+links, lists Checkout Sessions, and creates and lists Refunds. So a restricted Stripe key needs write access to
+Prices, Products, Payment Links and Refunds, and read access to Checkout Sessions.
 
 ### Who can use it
 
@@ -57,9 +58,18 @@ Payment Links, and read access to Checkout Sessions.
 |---|---|
 | `stj_view_payment_links` | See requests, check payment status |
 | `stj_manage_payment_links` | Create, cancel, retry, email links |
+| `stj_refund_payment_links` | Refund paid requests, in full or in part |
 
-Administrators get both when the plugin is activated. Give them to other staff roles or users with a role
+Administrators get all three when the plugin is activated. Give them to other staff roles or users with a role
 editor plugin, or with `get_role('editor')->add_cap('stj_manage_payment_links')`.
+
+Links expire after the number of days chosen on the form (7, 14, 30 or 90; or never). An hourly WP-Cron job
+deactivates expired links, after checking with the provider that they were not paid; the pay page stops
+forwarding to the checkout as soon as the date passes. WP-Cron runs on page visits, so on a quiet site add a
+real cron job (`wp cron event run --due-now`) if expiry must be exact to the hour.
+
+Refunds made in the Stripe Dashboard appear on the request through the refund webhooks or the
+"Check refunds" button; the plugin always reads the amounts from the Stripe API, not from the event.
 
 Emails go out through `wp_mail`, so the site's mailer (e.g. WP Mail SMTP) must work. If it doesn't,
 staff can copy the email text from the request page instead.

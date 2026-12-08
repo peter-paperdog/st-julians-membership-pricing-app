@@ -23,6 +23,8 @@ const PLUGIN_FILE = __FILE__;
 const CAP_VIEW = 'stj_view_payment_links';
 /** Capability needed to create, cancel or retry payment requests. */
 const CAP_MANAGE = 'stj_manage_payment_links';
+/** Capability needed to refund payments (money leaves the club): administrators only by default. */
+const CAP_REFUND = 'stj_refund_payment_links';
 
 spl_autoload_register(static function (string $class): void {
     $prefix = __NAMESPACE__ . '\\';

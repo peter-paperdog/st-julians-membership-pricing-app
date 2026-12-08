@@ -157,6 +157,54 @@ final class StripeProviderTest extends TestCase
         $stripe->createLink($this->request());
     }
 
+    public function testRefundsThePaymentIntentWithIdempotencyKey(): void
+    {
+        $r = $this->request();
+        $r->provider_payment_ref = 'pi_123';
+        $this->responses = [['status' => 200, 'body' => '{"id":"re_1","amount":5000,"status":"succeeded","metadata":{"stj_refund_key":"k1"}}']];
+        $refund = $this->stripe()->refund($r, 5000, 'requested_by_customer', 'k1');
+
+        $this->assertSame('https://api.stripe.com/v1/refunds', $this->calls[0]['url']);
+        $this->assertSame('pi_123', $this->calls[0]['params']['payment_intent']);
+        $this->assertSame(5000, $this->calls[0]['params']['amount']);
+        $this->assertSame('requested_by_customer', $this->calls[0]['params']['reason']);
+        $this->assertSame('k1', $this->calls[0]['headers']['Idempotency-Key']);
+        $this->assertSame(['re_1', 5000, 'succeeded', 'k1'], [$refund->id, $refund->amountPence, $refund->status, $refund->key]);
+
+        $this->calls = [];
+        $this->responses = [['status' => 200, 'body' => '{"id":"re_2","amount":1,"status":"pending"}']];
+        $this->stripe()->refund($r, 1, 'other', 'k2');
+        $this->assertArrayNotHasKey('reason', $this->calls[0]['params'], '"other" is not a Stripe reason');
+    }
+
+    public function testListsRefundsAndMapsStatuses(): void
+    {
+        $r = $this->request();
+        $r->provider_payment_ref = 'pi_123';
+        $this->responses = [['status' => 200, 'body' => wp_json_encode(['data' => [
+            ['id' => 're_a', 'amount' => 100, 'status' => 'succeeded'],
+            ['id' => 're_b', 'amount' => 200, 'status' => 'requires_action'],
+            ['id' => 're_c', 'amount' => 300, 'status' => 'canceled'],
+        ]])]];
+        $refunds = $this->stripe()->fetchRefunds($r);
+        $this->assertSame('GET', $this->calls[0]['method']);
+        $this->assertSame('pi_123', $this->calls[0]['params']['payment_intent']);
+        $this->assertSame(['succeeded', 'pending', 'failed'], array_map(fn ($x) => $x->status, $refunds));
+    }
+
+    public function testPaymentWithoutIntentCannotBeRefundedHere(): void
+    {
+        $r = $this->request();
+        $r->provider_payment_ref = 'cs_123';
+        try {
+            $this->stripe()->refund($r, 100, 'duplicate', 'k');
+            $this->fail('Expected exception');
+        } catch (ProviderException $e) {
+            $this->assertTrue($e->isDefinitive());
+            $this->assertSame([], $this->calls);
+        }
+    }
+
     public function testKeyModeAndLiveKeyGuard(): void
     {
         $this->assertSame('test', StripeProvider::keyMode('sk_test_x'));

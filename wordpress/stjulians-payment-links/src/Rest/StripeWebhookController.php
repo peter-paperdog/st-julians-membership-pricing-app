@@ -15,11 +15,15 @@ use WP_REST_Response;
  * the stored amount and currency before the request is marked paid.
  *
  * Endpoint: /wp-json/stj-payment-links/v1/webhooks/stripe
- * Events:   checkout.session.completed, checkout.session.async_payment_succeeded
+ * Events:   checkout.session.completed, checkout.session.async_payment_succeeded,
+ *           charge.refunded, refund.created, refund.updated
  */
 final class StripeWebhookController
 {
     public const TOLERANCE_SECONDS = 300;
+
+    /** Refunds made here or in the Stripe Dashboard; the details are fetched from the API, not taken from the event. */
+    public const REFUND_EVENTS = ['charge.refunded', 'refund.created', 'refund.updated', 'charge.refund.updated'];
 
     /**
      * @param PaymentRequestService|null $service Null: use the shared Plugin::service() at request time.
@@ -56,6 +60,9 @@ final class StripeWebhookController
             return new WP_Error('invalid_payload', 'Invalid payload.', ['status' => 400]);
         }
 
+        if (in_array($event['type'], self::REFUND_EVENTS, true)) {
+            return $this->handleRefundEvent($event);
+        }
         if (!in_array($event['type'], ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)) {
             return new WP_REST_Response(['received' => true]);
         }
@@ -86,6 +93,30 @@ final class StripeWebhookController
         }
 
         $this->service()->recordPayment($request, $payment, 'stripe_webhook', (string) $event['id']);
+        return new WP_REST_Response(['received' => true]);
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     */
+    private function handleRefundEvent(array $event): WP_REST_Response
+    {
+        $object = $event['data']['object'] ?? [];
+        $intent = $object['payment_intent'] ?? null;
+        $request = is_string($intent) ? $this->service()->repository()->findByPaymentRef('stripe', $intent) : null;
+        if (!$request) {
+            return new WP_REST_Response(['received' => true]);
+        }
+        if ((bool) ($event['livemode'] ?? false) !== ($request->provider_mode === 'live')) {
+            $this->service()->repository()->addEvent($request->id, 'mode_mismatch', null, ['event' => (string) $event['type']], (string) $event['id']);
+            return new WP_REST_Response(['received' => true]);
+        }
+        try {
+            $this->service()->syncRefunds($request, null, (string) $event['id']);
+        } catch (\StJulians\PaymentLinks\ServiceException $e) {
+            // Stripe retries failed deliveries, so a temporary API problem resolves itself.
+            return new WP_REST_Response(['received' => false, 'error' => $e->errorCode()], 503);
+        }
         return new WP_REST_Response(['received' => true]);
     }
 

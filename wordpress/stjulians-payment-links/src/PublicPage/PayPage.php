@@ -30,7 +30,7 @@ final class PayPage
             Layout::send('Payment link not found', '<h1>Payment link not found</h1><p class="status">This payment link is not valid. Please check the link in your email or contact the club office.</p>', 404);
         }
 
-        if (isset($_GET['go']) && $request->status === PaymentRequest::STATUS_ACTIVE && $request->provider_url) {
+        if (isset($_GET['go']) && $request->status === PaymentRequest::STATUS_ACTIVE && !$request->isExpired() && $request->provider_url) {
             wp_redirect($request->provider_url, 303, 'St Julians Payment Links');
             exit;
         }
@@ -55,12 +55,17 @@ final class PayPage
 </dl>
 HTML;
 
+        if ($r->status === PaymentRequest::STATUS_ACTIVE && $r->isExpired()) {
+            return "<h1>Payment link expired</h1>{$details}<p class=\"status\">This payment link has expired. If you still need to pay, please contact the club office for a new link.</p>";
+        }
+
         switch ($r->status) {
             case PaymentRequest::STATUS_ACTIVE:
                 $go = esc_url(add_query_arg(['stj_pay' => $r->pay_token, 'go' => '1'], home_url('/')));
                 $test = $r->provider_mode !== 'live' ? '<div class="banner">Test mode – no real payment will be taken.' . ($r->provider === 'stripe' ? ' Use a Stripe test card such as 4242 4242 4242 4242.' : '') . '</div>' : '';
                 return "{$test}<h1>Payment request</h1>{$details}<a class=\"button\" href=\"{$go}\" rel=\"noreferrer\">Pay {$amount} securely</a>"
-                    . '<p class="note">You will be taken to our payment provider\'s secure page to pay by card. The club never sees or stores your card details. This link can be used for one payment only.</p>';
+                    . '<p class="note">You will be taken to our payment provider\'s secure page to pay by card. The club never sees or stores your card details. This link can be used for one payment only'
+                    . ($r->expires_at ? ' and is valid until ' . esc_html(self::date($r->expires_at)) : '') . '.</p>';
             case PaymentRequest::STATUS_PAID:
                 return "<h1>Payment received</h1>{$details}<p class=\"status\">Thank you. This payment has been received, so there is nothing more to pay.</p>";
             case PaymentRequest::STATUS_CREATING:
@@ -68,5 +73,11 @@ HTML;
             default:
                 return "<h1>Payment link no longer active</h1>{$details}<p class=\"status\">This payment link is no longer active. If you still need to pay, please contact the club office for a new link.</p>";
         }
+    }
+
+    /** A UTC MySQL datetime as a UK date, e.g. "22 December 2026". */
+    public static function date(string $mysqlUtc): string
+    {
+        return wp_date('j F Y', (int) strtotime($mysqlUtc . ' UTC'), new \DateTimeZone('Europe/London'));
     }
 }

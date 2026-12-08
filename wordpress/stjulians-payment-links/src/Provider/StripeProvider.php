@@ -121,6 +121,52 @@ final class StripeProvider implements Provider
             && time() - (int) strtotime($request->created_at . ' UTC') < self::SAFE_REPEAT_SECONDS;
     }
 
+    /** @see https://docs.stripe.com/api/refunds/create */
+    public function refund(PaymentRequest $request, int $amountPence, string $reason, string $idempotencyKey): RefundResult
+    {
+        $intent = self::paymentIntentId($request);
+        $params = [
+            'payment_intent' => $intent,
+            'amount' => $amountPence,
+            'metadata' => ['stj_request_id' => $request->public_id, 'stj_refund_key' => $idempotencyKey],
+        ];
+        if (in_array($reason, ['requested_by_customer', 'duplicate'], true)) {
+            $params['reason'] = $reason;
+        }
+        return self::refundFrom($this->call('POST', '/refunds', $params, $idempotencyKey));
+    }
+
+    /** @see https://docs.stripe.com/api/refunds/list */
+    public function fetchRefunds(PaymentRequest $request): array
+    {
+        $list = $this->call('GET', '/refunds', ['payment_intent' => self::paymentIntentId($request), 'limit' => 100], null);
+        return array_map([self::class, 'refundFrom'], array_values(array_filter($list['data'] ?? [], 'is_array')));
+    }
+
+    /** @param array<string, mixed> $refund A Refund object. */
+    public static function refundFrom(array $refund): RefundResult
+    {
+        if (empty($refund['id']) || !isset($refund['amount'])) {
+            throw new ProviderException('Stripe returned an unexpected refund response.', false);
+        }
+        $status = match ((string) ($refund['status'] ?? '')) {
+            'succeeded' => RefundResult::STATUS_SUCCEEDED,
+            'failed', 'canceled' => RefundResult::STATUS_FAILED,
+            default => RefundResult::STATUS_PENDING, // pending, requires_action
+        };
+        $key = $refund['metadata']['stj_refund_key'] ?? null;
+        return new RefundResult((string) $refund['id'], (int) $refund['amount'], $status, is_string($key) ? $key : null);
+    }
+
+    private static function paymentIntentId(PaymentRequest $request): string
+    {
+        $ref = (string) $request->provider_payment_ref;
+        if (!str_starts_with($ref, 'pi_')) {
+            throw new ProviderException('This payment has no Stripe PaymentIntent, so it cannot be refunded from here. Refund it in the Stripe Dashboard.', true);
+        }
+        return $ref;
+    }
+
     /**
      * @param array<string, mixed> $session A Checkout Session object.
      */

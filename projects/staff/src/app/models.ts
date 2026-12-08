@@ -25,6 +25,11 @@ export interface StaffConfig {
   max_amount_pence: number;
   can_manage: boolean;
   can_send_email: boolean;
+  can_refund: boolean;
+  refund_reasons: Record<string, string>;
+  /** Days a new link stays payable; 0 = no expiry. */
+  expiry_options: number[];
+  default_expiry_days: number;
 }
 
 export interface PaymentRequest {
@@ -52,7 +57,33 @@ export interface PaymentRequest {
   created_at: string | null;
   paid_at: string | null;
   cancelled_at: string | null;
+  expires_at: string | null;
+  expired: boolean;
+  refunded_pence: number;
+  refunded_formatted: string;
+  refundable_pence: number;
   last_error: string | null;
+}
+
+export type RefundStatus = 'requested' | 'unconfirmed' | 'pending' | 'succeeded' | 'failed';
+
+export interface Refund {
+  id: number;
+  amount_pence: number;
+  amount_formatted: string;
+  reason: string;
+  note: string | null;
+  status: RefundStatus;
+  provider_refund_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  last_error: string | null;
+}
+
+export interface RefundForm {
+  amount: string;
+  reason: string;
+  note: string;
 }
 
 export interface RequestEvent {
@@ -64,6 +95,7 @@ export interface RequestEvent {
 
 export interface PaymentRequestDetail extends PaymentRequest {
   events: RequestEvent[];
+  refunds: Refund[];
   email_subject?: string;
   email_text?: string;
 }
@@ -81,6 +113,7 @@ export interface RequestForm {
   amount: string;
   email: string;
   secretary_approved: boolean;
+  expires_in_days: number;
 }
 
 export interface Preview {
@@ -94,6 +127,8 @@ export interface Preview {
     currency: string;
     email: string | null;
     secretary_approved: boolean;
+    expires_in_days: number;
+    expires_at: string | null;
   };
   open_requests: PaymentRequest[];
   recently_paid: PaymentRequest[];
