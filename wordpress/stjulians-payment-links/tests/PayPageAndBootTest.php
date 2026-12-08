@@ -88,7 +88,8 @@ final class PayPageAndBootTest extends TestCase
 
     public function testLayoutUsesOnlyALogoFromTheSiteItself(): void
     {
-        $option = 'avia_options_' . get_stylesheet();
+        $this->assertSame('avia_options_enfold_child', \StJulians\PaymentLinks\PublicPage\Layout::aviaOption('enfold-child'));
+        $option = \StJulians\PaymentLinks\PublicPage\Layout::aviaOption(get_stylesheet());
         $before = get_option($option);
         try {
             update_option($option, ['avia' => ['logo' => 'https://cdn.example.org/logo.png']]);

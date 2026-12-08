@@ -99,6 +99,12 @@ HTML;
      * The club's logo, from STJ_PAYLINKS_LOGO_URL, the site logo or the Enfold theme's logo setting. Only an
      * image on the site's own domain is used (the page's Content-Security-Policy allows nothing else).
      */
+    /** Enfold keeps its settings in "avia_options_<theme>", with the theme name in lower case and underscores (enfold-child → enfold_child). */
+    public static function aviaOption(string $theme): string
+    {
+        return 'avia_options_' . trim((string) preg_replace('/[^a-z0-9]+/', '_', strtolower($theme)), '_');
+    }
+
     public static function logoUrl(): ?string
     {
         $candidates = [];
@@ -109,7 +115,7 @@ HTML;
         if ($customLogo) {
             $candidates[] = (string) wp_get_attachment_image_url($customLogo, 'full');
         }
-        foreach (array_unique(['avia_options_' . get_stylesheet(), 'avia_options_' . get_template()]) as $option) {
+        foreach (array_unique([self::aviaOption(get_stylesheet()), self::aviaOption(get_template())]) as $option) {
             $avia = get_option($option);
             $logo = is_array($avia) ? ($avia['avia']['logo'] ?? '') : '';
             $candidates[] = is_numeric($logo) ? (string) wp_get_attachment_image_url((int) $logo, 'full') : (string) $logo;
