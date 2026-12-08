@@ -13,7 +13,7 @@ describe('format', () => {
       'status_checked', 'paid', 'paid_after_cancel', 'payment_mismatch', 'duplicate_payment', 'deactivate_after_payment_failed',
       'email_sent', 'email_failed', 'checkout_completed_unpaid', 'mode_mismatch', 'expired', 'expire_failed', 'refunded',
       'refund_failed', 'refund_unconfirmed', 'refund_found']) {
-      expect(eventLabel(e)).withContext(e).not.toContain('_');
+      expect(eventLabel(e), e).not.toContain('_');
     }
     expect(eventLabel('some_new_event')).toBe('some new event');
   });
@@ -26,10 +26,10 @@ describe('format', () => {
   });
 
   it('flags events that need someone to act', () => {
-    expect(isWarningEvent('duplicate_payment')).toBeTrue();
-    expect(isWarningEvent('mode_mismatch')).toBeTrue();
-    expect(isWarningEvent('paid')).toBeFalse();
-    expect(isWarningEvent('receipt_failed')).toBeTrue();
-    expect(isWarningEvent('reminder_sent')).toBeFalse();
+    expect(isWarningEvent('duplicate_payment')).toBe(true);
+    expect(isWarningEvent('mode_mismatch')).toBe(true);
+    expect(isWarningEvent('paid')).toBe(false);
+    expect(isWarningEvent('receipt_failed')).toBe(true);
+    expect(isWarningEvent('reminder_sent')).toBe(false);
   });
 });

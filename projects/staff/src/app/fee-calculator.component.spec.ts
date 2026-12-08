@@ -25,7 +25,7 @@ describe('FeeCalculatorComponent', () => {
   it('adds the entrance fee for a new membership unless they were members before', () => {
     setUp('new_membership');
     c.adults = 2;
-    expect(c.breakdown()).toEqual(jasmine.objectContaining({name: 'full couple', annual: 1550, entrance: 400, total: 1950}));
+    expect(c.breakdown()).toEqual(expect.objectContaining({name: 'full couple', annual: 1550, entrance: 400, total: 1950}));
     c.pastMember = true;
     expect(c.breakdown()?.total).toBe(1550);
   });
@@ -35,7 +35,7 @@ describe('FeeCalculatorComponent', () => {
     c.adults = 1;
     c.children = 2;
     c.country = true;
-    expect(c.breakdown()).toEqual(jasmine.objectContaining({name: 'country family of 3', annual: 1310, annualOriginal: 1800, entrance: 0, total: 1310}));
+    expect(c.breakdown()).toEqual(expect.objectContaining({name: 'country family of 3', annual: 1310, annualOriginal: 1800, entrance: 0, total: 1310}));
     c.type = 'social';
     expect(c.breakdown()?.name).toBe('social family of 3');
   });
@@ -64,9 +64,9 @@ describe('FeeCalculatorComponent', () => {
     c.postcode = 'se1 4pr';
     c.lookUp();
     const req = http.expectOne('https://api.postcodes.io/postcodes/SE1%204PR');
-    expect(req.request.headers.has('X-WP-Nonce')).toBeFalse();
+    expect(req.request.headers.has('X-WP-Nonce')).toBe(false);
     req.flush({result: {latitude: 51.4975, longitude: -0.0886}});
-    expect(c.country).toBeTrue();
+    expect(c.country).toBe(true);
     expect(c.distanceNote()).toContain('country rate');
   });
 

@@ -38,10 +38,10 @@ describe('RefundPanelComponent', () => {
     component.start();
     fixture.detectChanges();
     expect(component.form.amount).toBe('250.00');
-    expect(refundButton().disabled).toBeTrue();
+    expect(refundButton().disabled).toBe(true);
     component.confirmed = true;
     fixture.detectChanges();
-    expect(refundButton().disabled).toBeFalse();
+    expect(refundButton().disabled).toBe(false);
     expect(refundButton().textContent).toContain('£250.00');
   });
 
@@ -59,7 +59,7 @@ describe('RefundPanelComponent', () => {
     expect(second.request.body.idempotency_key).toBe(key);
     second.flush({code: 'refund_failed', message: 'Refused', data: {status: 409}}, {status: 409, statusText: 'Conflict'});
 
-    expect(component.confirmed).toBeFalse();
+    expect(component.confirmed).toBe(false);
     component.confirmed = true;
     component.submit();
     const third = http.expectOne(r => r.url.endsWith('/requests/1/refund'));
@@ -76,6 +76,6 @@ describe('RefundPanelComponent', () => {
     component.submit();
     http.expectOne(r => r.url.endsWith('/refund')).flush(detail({status: 'paid', refunded_pence: 25000}));
     expect(updated).toBe(25000);
-    expect(component.open()).toBeFalse();
+    expect(component.open()).toBe(false);
   });
 });

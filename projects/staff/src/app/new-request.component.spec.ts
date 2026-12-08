@@ -37,7 +37,7 @@ describe('NewRequestComponent', () => {
     fill('booking_deposit');
     component.review();
     const req = http.expectOne(r => r.url.endsWith('/requests/preview'));
-    expect(req.request.body.secretary_approved).toBeFalse();
+    expect(req.request.body.secretary_approved).toBe(false);
     expect(req.request.body.expires_in_days).toBe(30);
     req.flush(preview());
   });
@@ -58,11 +58,11 @@ describe('NewRequestComponent', () => {
     component.review();
     http.expectOne(r => r.url.endsWith('/requests/preview')).flush(preview({open_requests: [request({id: 4})]}));
     fixture.detectChanges();
-    expect(createButton().disabled).toBeTrue();
+    expect(createButton().disabled).toBe(true);
 
     component.confirmReplace = true;
     fixture.detectChanges();
-    expect(createButton().disabled).toBeFalse();
+    expect(createButton().disabled).toBe(false);
 
     let created: number | undefined;
     component.created.subscribe(id => created = id);
@@ -79,10 +79,10 @@ describe('NewRequestComponent', () => {
     component.review();
     http.expectOne(r => r.url.endsWith('/requests/preview')).flush(preview({recently_paid: [request({status: 'paid'})]}));
     fixture.detectChanges();
-    expect(createButton().disabled).toBeTrue();
+    expect(createButton().disabled).toBe(true);
     component.confirmDuplicate = true;
     fixture.detectChanges();
-    expect(createButton().disabled).toBeFalse();
+    expect(createButton().disabled).toBe(false);
   });
 
   it('goes back to the form when the situation changed since the preview', () => {
@@ -106,7 +106,7 @@ describe('NewRequestComponent', () => {
       {code: 'no_provider', message: 'No payment provider is configured.', data: {status: 503}},
       {status: 503, statusText: 'Unavailable'});
     expect(component.preview()).not.toBeNull();
-    expect(component.busy()).toBeFalse();
+    expect(component.busy()).toBe(false);
   });
 
   it('offers a reminder only with an email address and drops it without one', async () => {
@@ -114,13 +114,13 @@ describe('NewRequestComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const box = () => fixture.nativeElement.querySelector('input[name="reminder"]') as HTMLInputElement;
-    expect(box().disabled).toBeTrue();
+    expect(box().disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('3 days before the link expires');
 
     fill();
     component.form.reminder = true;
     component.review();
-    expect(http.expectOne(r => r.url.endsWith('/requests/preview')).request.body.reminder).toBeFalse();
+    expect(http.expectOne(r => r.url.endsWith('/requests/preview')).request.body.reminder).toBe(false);
   });
 
   it('sends the reminder choice and shows when it will go', () => {
@@ -129,7 +129,7 @@ describe('NewRequestComponent', () => {
     component.form.reminder = true;
     component.review();
     const req = http.expectOne(r => r.url.endsWith('/requests/preview'));
-    expect(req.request.body.reminder).toBeTrue();
+    expect(req.request.body.reminder).toBe(true);
     const p = preview();
     req.flush({...p, request: {...p.request, email: 'member@example.test', reminder: true, remind_at: '2026-12-19T16:28:46+00:00'}});
     fixture.detectChanges();
@@ -163,8 +163,8 @@ describe('NewRequestComponent', () => {
 
   it('offers the fee calculator for membership types only', () => {
     fill('booking_deposit');
-    expect(component.isMembership()).toBeFalse();
+    expect(component.isMembership()).toBe(false);
     component.form.request_type = 'new_membership';
-    expect(component.isMembership()).toBeTrue();
+    expect(component.isMembership()).toBe(true);
   });
 });

@@ -48,7 +48,7 @@ describe('ReportComponent', () => {
     c = fixture.componentInstance;
     c.config = CONFIG;
     saved = null;
-    spyOn(c as unknown as {save: (f: string, t: string) => void}, 'save').and.callFake((filename: string, content: string) => saved = {filename, content});
+    vi.spyOn(c as unknown as {save: (f: string, t: string) => void}, 'save').mockImplementation((filename: string, content: string) => saved = {filename, content});
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
   });

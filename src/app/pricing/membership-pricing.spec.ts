@@ -35,10 +35,10 @@ describe('membership pricing', () => {
   });
 
   it('prices the published examples', () => {
-    expect(calculateCosts('full', {adults: 2, seniors: 0, children: 0}, false)).toEqual(jasmine.objectContaining({annual_cost: 1550, entrance_fee: 400}));
+    expect(calculateCosts('full', {adults: 2, seniors: 0, children: 0}, false)).toEqual(expect.objectContaining({annual_cost: 1550, entrance_fee: 400}));
     expect(calculateCosts('country', {adults: 1, seniors: 0, children: 0}, true))
-      .toEqual(jasmine.objectContaining({annual_cost: 575, annual_cost_original: 775, entrance_fee: 0}));
-    expect(calculateCosts('social', {adults: 1, seniors: 1, children: 2}, false)).toEqual(jasmine.objectContaining({annual_cost: 700, entrance_fee: 500}));
+      .toEqual(expect.objectContaining({annual_cost: 575, annual_cost_original: 775, entrance_fee: 0}));
+    expect(calculateCosts('social', {adults: 1, seniors: 1, children: 2}, false)).toEqual(expect.objectContaining({annual_cost: 700, entrance_fee: 500}));
   });
 
   it('turns full into country beyond 12.5 miles only', () => {

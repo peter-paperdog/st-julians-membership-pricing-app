@@ -30,7 +30,7 @@ describe('ApiService', () => {
   it('never sends the nonce to another site', () => {
     TestBed.inject(HttpClient).get('https://api.postcodes.io/postcodes/TN156AA').subscribe();
     const req = http.expectOne('https://api.postcodes.io/postcodes/TN156AA');
-    expect(req.request.headers.has('X-WP-Nonce')).toBeFalse();
+    expect(req.request.headers.has('X-WP-Nonce')).toBe(false);
     req.flush({});
   });
 
@@ -38,7 +38,7 @@ describe('ApiService', () => {
     api.list(2, '', 'BK/1').subscribe();
     const req = http.expectOne(r => r.url.endsWith('/requests'));
     expect(req.request.params.get('page')).toBe('2');
-    expect(req.request.params.has('status')).toBeFalse();
+    expect(req.request.params.has('status')).toBe(false);
     expect(req.request.params.get('search')).toBe('BK/1');
     req.flush({items: [], total: 0, page: 2, per_page: 25});
   });
@@ -57,7 +57,7 @@ describe('ApiService', () => {
     http.expectOne(r => r.url.endsWith('/requests/preview')).flush(
       {code: 'invalid_request', message: 'Please correct the highlighted fields.', data: {status: 422, fields: {amount: 'Enter an amount'}}},
       {status: 422, statusText: 'Unprocessable'});
-    expect(error).toEqual(jasmine.objectContaining({code: 'invalid_request', status: 422, fields: {amount: 'Enter an amount'}}));
+    expect(error).toEqual(expect.objectContaining({code: 'invalid_request', status: 422, fields: {amount: 'Enter an amount'}}));
   });
 });
 
@@ -75,6 +75,6 @@ describe('toApiError', () => {
   });
 
   it('handles errors that are not HTTP errors', () => {
-    expect(toApiError(new Error('boom'))).toEqual(jasmine.objectContaining({code: 'unknown', message: 'boom'}));
+    expect(toApiError(new Error('boom'))).toEqual(expect.objectContaining({code: 'unknown', message: 'boom'}));
   });
 });

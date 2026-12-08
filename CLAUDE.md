@@ -8,7 +8,7 @@ The repo holds two separate projects:
 2. **WordPress plugin (`wordpress/stjulians-payment-links/`)**: lets authorised staff create single-use, fixed-amount payment links (Stripe) for membership fees and booking deposits. Its README covers install, `wp-config.php` constants and local development.
 3. **Staff app (`projects/staff/`)**: the plugin's wp-admin screen, a second project (`staff`) in the same Angular workspace (standalone components, signals, no router: views are `#/`, `#/new`, `#/report`, `#/request/{id}`). It deliberately uses wp-admin's own CSS classes (`button`, `widefat`, `notice`, `form-table`) instead of Angular Material, so it looks native and adds no global styles.
 
-Both apps' components set `changeDetection: ChangeDetectionStrategy.Eager`, the default before Angular 22: the forms bind plain fields with `ngModel` rather than signals. Tests still run on Karma, which Angular has deprecated; the CLI offers a `migrate-karma-to-vitest` migration.
+Both apps' components set `changeDetection: ChangeDetectionStrategy.Eager`, the default before Angular 22: the forms bind plain fields with `ngModel` rather than signals. Specs use Vitest's globals (`describe`, `expect`, `vi`) without imports.
 
 ## Commands
 
@@ -16,8 +16,8 @@ Both apps' components set `changeDetection: ChangeDetectionStrategy.Eager`, the 
 
 - `npm start`: dev server on http://localhost:4200 (pricing app)
 - `npm run build:staff` / `npm run watch:staff`: build the staff app into `wordpress/stjulians-payment-links/admin-app/browser/` (gitignored, unhashed `main.js`/`polyfills.js`/`styles.css`, which `AdminPage.php` loads by name)
-- `npm run test:staff`: the staff app's specs (Karma, ChromeHeadless, single run)
-- `npm test`: Karma/Jasmine for the pricing app. To run one spec, pass `--include`, e.g. `npx ng test --include src/app/services/distance.service.spec.ts --watch=false`
+- `npm run test:staff`: the staff app's specs (Vitest with jsdom, single run)
+- `npm test`: the pricing app's specs (Vitest with jsdom, single run). To run one spec, pass `--include`, e.g. `npx ng test st-julians-membership-pricing-app --include src/app/services/distance.service.spec.ts --watch=false`
 - `npm run build`: production build into `docs/` with base href `/st-julians-membership-pricing-app/`, for GitHub Pages. `angular-cli-ghpages` is set up as the `deploy` target. Plain `ng build` writes to `dist/` instead.
 - Production budgets: a component stylesheet over 4kb fails the build (over 2kb gives a warning).
 
@@ -37,7 +37,7 @@ Both apps' components set `changeDetection: ChangeDetectionStrategy.Eager`, the 
   - `calculateCosts()` uses the hard-coded price table. It adds the entrance fee unless the person is a past member. For country memberships it also returns `*_original`, the full-membership price shown as the price before the discount.
   - `membership-pricing.fixture.ts` pins the price of every household the calculator offers; a deliberate price change updates it in the same commit.
 - Distance: the postcode is checked by `ukPostcodeValidator` and looked up at postcodes.io (`PostcodeService`). `DistanceService` then computes the haversine distance in miles from the club's location (`CLUB_COORDINATES`, also exposed as `AppConfig.baseCoordinates`).
-- `npm test` has four old failing CLI-generated specs (missing `ActivatedRoute` providers, the default title); the pricing spec passes on its own with `--include src/app/pricing/membership-pricing.spec.ts`.
+- `npm test` has four old failing CLI-generated specs (missing `ActivatedRoute` providers, the default title); the pricing spec passes on its own with `npx ng test st-julians-membership-pricing-app --include src/app/pricing/membership-pricing.spec.ts --watch=false`.
 - The calculator recalculates whenever the form changes and the whole form is valid. On submit it passes all the form values to `/application-form` as **query params**. The application form rebuilds a `Membership` from those params (they arrive as strings, so it parses them) and builds a `FormArray` of member groups. The application form is unfinished: `onSubmit` is empty, and `addMemberFormGroup` looks up `applicationForm.get(memberType)` although the form only has `members`.
 - `currency-formatter.pipe.ts` is in `src/app/`. Recent commit messages say it moved to a `pipes/` directory, but that move is not in the tree.
 
