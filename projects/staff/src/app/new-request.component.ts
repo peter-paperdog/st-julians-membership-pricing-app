@@ -3,6 +3,7 @@ import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {ApiError, Preview, RequestForm, RequestTypeInfo, StaffConfig} from './models';
 import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './format';
+import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
 
 /**
  * Two steps: fill in → the server validates and shows what will be created (preview),
@@ -12,7 +13,7 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
 @Component({
   selector: 'stj-new-request',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, FeeCalculatorComponent],
   template: `
     @if (error(); as e) {
       <div class="notice notice-error"><p>{{ e.message }}</p></div>
@@ -27,7 +28,7 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
             <tr>
               <th scope="row"><label for="stj-type">Payment for</label></th>
               <td>
-                <select id="stj-type" name="request_type" [(ngModel)]="form.request_type" required>
+                <select id="stj-type" name="request_type" [(ngModel)]="form.request_type" (ngModelChange)="typeChanged()" required>
                   <option value="" disabled>Choose…</option>
                   @for (t of config.request_types; track t.id) {
                     <option [value]="t.id">{{ t.label }}</option>
@@ -49,8 +50,15 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
               <td>
                 <input id="stj-amount" name="amount" inputmode="decimal" placeholder="e.g. 925.00" [(ngModel)]="form.amount"
                        autocomplete="off" required style="width: 10em">
+                @if (isMembership()) {
+                  <button type="button" class="button-link" (click)="showFee.set(!showFee())">Work out the fee</button>
+                }
                 <p class="description">Between {{ pounds(config.min_amount_pence) }} and {{ pounds(config.max_amount_pence) }}.</p>
+                @if (feeBasisApplies()) { <p class="description">Worked out: {{ form.fee_basis }}</p> }
                 @if (fieldError('amount'); as m) { <span class="stj-field-error">{{ m }}</span> }
+                @if (showFee() && isMembership()) {
+                  <stj-fee-calculator [requestType]="form.request_type" (used)="useFee($event)" (closed)="showFee.set(false)" />
+                }
               </td>
             </tr>
             <tr>
@@ -105,6 +113,7 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
             <tr><th>Payment for</th><td>{{ p.request.request_type_label }}</td></tr>
             <tr><th>{{ p.request.reference_label }}</th><td><strong>{{ p.request.member_reference }}</strong></td></tr>
             <tr><th>Amount</th><td><strong>{{ p.request.amount_formatted }}</strong></td></tr>
+            @if (p.request.fee_basis) { <tr><th>Worked out</th><td>{{ p.request.fee_basis }}</td></tr> }
             <tr><th>Member's email</th><td>{{ p.request.email ?? '(none: you will copy the link yourself)' }}</td></tr>
             <tr><th>Link valid until</th><td>{{ p.request.expires_at ? formatDate(p.request.expires_at) : 'No expiry' }}</td></tr>
             <tr><th>Reminder</th><td>{{ p.request.remind_at ? 'Emailed on ' + formatDate(p.request.remind_at) + ' if still unpaid' : 'None' }}</td></tr>
@@ -166,6 +175,9 @@ export class NewRequestComponent implements OnInit {
   readonly preview = signal<Preview | null>(null);
   readonly error = signal<ApiError | null>(null);
   readonly busy = signal(false);
+  readonly showFee = signal(false);
+  /** The amount the calculator filled in; the basis is dropped if staff change it afterwards. */
+  private feeAmount: string | null = null;
 
   form: RequestForm = {request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14, reminder: false};
   confirmReplace = false;
@@ -186,6 +198,31 @@ export class NewRequestComponent implements OnInit {
 
   selectedType(): RequestTypeInfo | undefined {
     return this.config.request_types.find(t => t.id === this.form.request_type);
+  }
+
+  isMembership(): boolean {
+    return this.form.request_type === 'new_membership' || this.form.request_type === 'membership_renewal';
+  }
+
+  typeChanged(): void {
+    this.clearFee();
+    this.showFee.set(false);
+  }
+
+  useFee(fee: FeeResult): void {
+    this.form.amount = fee.amount;
+    this.form.fee_basis = fee.basis;
+    this.feeAmount = fee.amount;
+    this.showFee.set(false);
+  }
+
+  feeBasisApplies(): boolean {
+    return !!this.form.fee_basis && this.feeAmount !== null && this.form.amount.trim() === this.feeAmount;
+  }
+
+  private clearFee(): void {
+    this.form.fee_basis = undefined;
+    this.feeAmount = null;
   }
 
   reminderLabel(): string {
@@ -210,6 +247,9 @@ export class NewRequestComponent implements OnInit {
     }
     if (!this.form.email.trim()) {
       this.form.reminder = false;
+    }
+    if (!this.feeBasisApplies()) {
+      this.clearFee();
     }
     this.busy.set(true);
     this.error.set(null);

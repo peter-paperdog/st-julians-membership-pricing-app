@@ -143,4 +143,28 @@ describe('NewRequestComponent', () => {
     component.config = {...CONFIG, notifications: {...CONFIG.notifications, extra_recipients: 2}};
     expect(component.whoIsNotified()).toContain('so do 2 club addresses');
   });
+
+  it('sends the fee basis only while the calculated amount is unchanged', () => {
+    fill('membership_renewal');
+    component.useFee({amount: '1310.00', basis: 'Country family of 3: £1,310.00 a year'});
+    expect(component.form.amount).toBe('1310.00');
+    component.review();
+    let req = http.expectOne(r => r.url.endsWith('/requests/preview'));
+    expect(req.request.body.fee_basis).toBe('Country family of 3: £1,310.00 a year');
+    req.flush(preview());
+
+    component.edit();
+    component.form.amount = '1200.00';
+    component.review();
+    req = http.expectOne(r => r.url.endsWith('/requests/preview'));
+    expect(req.request.body.fee_basis).toBeUndefined();
+    req.flush(preview());
+  });
+
+  it('offers the fee calculator for membership types only', () => {
+    fill('booking_deposit');
+    expect(component.isMembership()).toBeFalse();
+    component.form.request_type = 'new_membership';
+    expect(component.isMembership()).toBeTrue();
+  });
 });

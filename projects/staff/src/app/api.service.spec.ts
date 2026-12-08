@@ -1,5 +1,5 @@
 import {TestBed} from '@angular/core/testing';
-import {HttpErrorResponse, provideHttpClient, withInterceptors} from '@angular/common/http';
+import {HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {ApiService, toApiError, wpNonceInterceptor} from './api.service';
 import {ApiError} from './models';
@@ -20,10 +20,17 @@ describe('ApiService', () => {
 
   afterEach(() => http.verify());
 
-  it('sends the WordPress nonce on every call', () => {
+  it('sends the WordPress nonce on every call to the plugin', () => {
     api.config().subscribe();
     const req = http.expectOne('/wp-json/stj-payment-links/v1/config');
     expect(req.request.headers.get('X-WP-Nonce')).toBe('nonce-123');
+    req.flush({});
+  });
+
+  it('never sends the nonce to another site', () => {
+    TestBed.inject(HttpClient).get('https://api.postcodes.io/postcodes/TN156AA').subscribe();
+    const req = http.expectOne('https://api.postcodes.io/postcodes/TN156AA');
+    expect(req.request.headers.has('X-WP-Nonce')).toBeFalse();
     req.flush({});
   });
 

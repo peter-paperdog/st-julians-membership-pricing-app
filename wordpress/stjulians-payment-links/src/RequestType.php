@@ -54,6 +54,12 @@ final class RequestType
         return self::TYPES[$type]['requires_secretary_approval'] ?? false;
     }
 
+    /** Membership fees, which staff can work out with the fee calculator. */
+    public static function isMembership(string $type): bool
+    {
+        return $type === self::NEW_MEMBERSHIP || $type === self::MEMBERSHIP_RENEWAL;
+    }
+
     /** @return array<int, array<string, mixed>> */
     public static function all(): array
     {

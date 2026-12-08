@@ -22,6 +22,7 @@ import {RefundPanelComponent} from './refund-panel.component';
           <tr><th>Payment for</th><td>{{ r.request_type_label }}</td></tr>
           <tr><th>{{ r.reference_label }}</th><td><strong>{{ r.member_reference }}</strong></td></tr>
           <tr><th>Amount</th><td><strong>{{ r.amount_formatted }}</strong></td></tr>
+          @if (feeBasis(r); as basis) { <tr><th>Worked out</th><td>{{ basis }}</td></tr> }
           <tr><th>Member's email</th><td>{{ r.email ?? '(none)' }}</td></tr>
           <tr><th>Created</th><td>{{ formatDate(r.created_at) }} by {{ r.created_by ?? 'unknown' }}</td></tr>
           @if (r.paid_at) { <tr><th>Paid</th><td>{{ formatDate(r.paid_at) }} <span class="stj-muted">({{ r.provider_payment_ref }})</span></td></tr> }
@@ -153,6 +154,11 @@ export class RequestDetailComponent implements OnChanges, OnDestroy {
   readonly statusClass = statusClass;
   readonly eventLabel = eventLabel;
   readonly isWarningEvent = isWarningEvent;
+
+  feeBasis(r: PaymentRequestDetail): string | null {
+    const basis = r.events.find(e => e.event === 'created')?.details?.['fee_basis'];
+    return typeof basis === 'string' ? basis : null;
+  }
 
   reminderText(r: PaymentRequestDetail): string {
     if (r.reminded_at) {

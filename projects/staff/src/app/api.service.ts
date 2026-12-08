@@ -18,9 +18,14 @@ export function bootConfig(): BootConfig {
   return JSON.parse(el.textContent) as BootConfig;
 }
 
-/** Same-origin REST calls authenticate with the WordPress login cookie plus this nonce. */
-export const wpNonceInterceptor: HttpInterceptorFn = (req, next) =>
-  next(req.clone({setHeaders: {'X-WP-Nonce': bootConfig().nonce}}));
+/**
+ * Same-origin REST calls authenticate with the WordPress login cookie plus this nonce. Only calls to the
+ * plugin's own REST root get it: the nonce must never reach another site (e.g. the postcode lookup).
+ */
+export const wpNonceInterceptor: HttpInterceptorFn = (req, next) => {
+  const config = bootConfig();
+  return req.url.startsWith(config.restRoot) ? next(req.clone({setHeaders: {'X-WP-Nonce': config.nonce}})) : next(req);
+};
 
 export type RequestAction = 'cancel' | 'retry' | 'refresh' | 'send-email';
 

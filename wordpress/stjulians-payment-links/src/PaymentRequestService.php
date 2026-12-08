@@ -84,6 +84,7 @@ final class PaymentRequestService
                 'expires_at' => $data['expires_in_days'] ? gmdate('c', time() + $data['expires_in_days'] * DAY_IN_SECONDS) : null,
                 'reminder' => $data['reminder'],
                 'remind_at' => $data['reminder'] ? gmdate('c', time() + self::reminderOffset($data['expires_in_days'])) : null,
+                'fee_basis' => $data['fee_basis'],
             ],
             'open_requests' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findOpenFor($data['request_type'], $data['member_reference'])),
             'recently_paid' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findRecentlyPaidFor($data['request_type'], $data['member_reference'])),
@@ -170,6 +171,7 @@ final class PaymentRequestService
             'amount_pence' => $data['amount_pence'],
             'secretary_approved' => $data['secretary_approved'],
             'reminder' => $data['reminder'],
+            'fee_basis' => $data['fee_basis'],
             'replaces' => array_map(static fn (PaymentRequest $r) => $r->public_id, $open),
         ]);
 
@@ -743,7 +745,7 @@ final class PaymentRequestService
 
     /**
      * @param array<string, mixed> $input
-     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int, reminder: bool}
+     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int, reminder: bool, fee_basis: ?string}
      */
     public function validate(array $input): array
     {
@@ -787,6 +789,12 @@ final class PaymentRequestService
             $errors['reminder'] = 'Add the member\'s email address to send a reminder, or untick the reminder.';
         }
 
+        // What the amount is made of, when staff used the fee calculator. Shown back and kept in the history only.
+        $basis = trim(preg_replace('/\s+/', ' ', sanitize_text_field((string) ($input['fee_basis'] ?? ''))) ?? '');
+        if (mb_strlen($basis) > 160 || ($basis !== '' && !RequestType::isMembership($type))) {
+            $basis = '';
+        }
+
         $approved = filter_var($input['secretary_approved'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if (RequestType::isValid($type) && RequestType::requiresSecretaryApproval($type) && !$approved) {
             $errors['secretary_approved'] = 'Confirm that the Club Secretary has approved this new membership.';
@@ -804,6 +812,7 @@ final class PaymentRequestService
             'secretary_approved' => (bool) $approved,
             'expires_in_days' => $expiry,
             'reminder' => (bool) $reminder,
+            'fee_basis' => $basis !== '' ? $basis : null,
         ];
     }
 

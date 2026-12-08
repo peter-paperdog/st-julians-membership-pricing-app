@@ -29,11 +29,13 @@ The repo holds two separate projects:
 ## Angular app architecture
 
 - There are two routes (`app-routing.module.ts`): `''` → `PrecalculationComponent` (the pricing calculator) and `application-form` → `ApplicationFormComponent`. Each route's `data.title` goes through `TitleService` (a BehaviorSubject), which `AppComponent` shows as the page header.
-- **The pricing logic lives in the `Membership` model (`models/membership.ts`)**, not in a service. `MembershipService` is an empty stub. The constructor works out the following:
-  - category from the head count: 1 person = individual; 2 people = couple (two adults/seniors, or one of them plus one child); 3 or more = family.
+- **The prices and pricing rules live in `pricing/membership-pricing.ts`**: plain TypeScript with no Angular, shared with the staff app's fee calculator (`projects/staff/src/app/fee-calculator.component.ts` imports it across projects). The `Membership` model (`models/membership.ts`) delegates to it; `MembershipService` is an empty stub. The rules:
+  - category from the head count: 1 person = individual; 2 people = couple (two adults/seniors, or one of them plus one child, priced as an adult); 3 or more = family.
   - `full` membership becomes `country` when the distance is over 12.5 miles.
-  - `getCosts()` holds the hard-coded price table. It adds the entrance fee unless the person is a past member. For country memberships it also returns `*_original`, the full-membership price shown as the price before the discount.
-- Distance: the postcode is checked by `ukPostcodeValidator` and looked up at postcodes.io (`PostcodeService`). `DistanceService` then computes the haversine distance in miles from `AppConfig.baseCoordinates`, the club's location.
+  - `calculateCosts()` uses the hard-coded price table. It adds the entrance fee unless the person is a past member. For country memberships it also returns `*_original`, the full-membership price shown as the price before the discount.
+  - `membership-pricing.fixture.ts` pins the price of every household the calculator offers; a deliberate price change updates it in the same commit.
+- Distance: the postcode is checked by `ukPostcodeValidator` and looked up at postcodes.io (`PostcodeService`). `DistanceService` then computes the haversine distance in miles from the club's location (`CLUB_COORDINATES`, also exposed as `AppConfig.baseCoordinates`).
+- `npm test` has five old failing CLI-generated specs (missing `HttpClient`/`ActivatedRoute` providers, the default title); the pricing spec passes on its own with `--include src/app/pricing/membership-pricing.spec.ts`.
 - The calculator recalculates whenever the form changes and the whole form is valid. On submit it passes all the form values to `/application-form` as **query params**. The application form rebuilds a `Membership` from those params (they arrive as strings, so it parses them) and builds a `FormArray` of member groups. The application form is unfinished: `onSubmit` is empty, and `addMemberFormGroup` looks up `applicationForm.get(memberType)` although the form only has `members`.
 - `currency-formatter.pipe.ts` is in `src/app/`. Recent commit messages say it moved to a `pipes/` directory, but that move is not in the tree.
 

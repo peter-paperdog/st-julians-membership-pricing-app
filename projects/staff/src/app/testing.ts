@@ -48,7 +48,7 @@ export function preview(overrides: Partial<Preview> = {}): Preview {
     request: {
       request_type: 'booking_deposit', request_type_label: 'Booking deposit', reference_label: 'Booking reference',
       member_reference: 'BK/1', amount_pence: 25000, amount_formatted: '£250.00', currency: 'GBP', email: null, secretary_approved: false,
-      expires_in_days: 14, expires_at: '2026-12-22T16:28:46+00:00', reminder: false, remind_at: null,
+      expires_in_days: 14, expires_at: '2026-12-22T16:28:46+00:00', reminder: false, remind_at: null, fee_basis: null,
     },
     open_requests: [], recently_paid: [], idempotency_key: '0f4a1c9e-1111-4222-8333-944455556666',
     provider: {id: 'stripe', label: 'Stripe', mode: 'test'},

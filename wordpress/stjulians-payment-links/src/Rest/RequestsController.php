@@ -198,6 +198,7 @@ final class RequestsController
             'secretary_approved' => $request->get_param('secretary_approved'),
             'expires_in_days' => $request->get_param('expires_in_days') ?? PaymentRequestService::DEFAULT_EXPIRY_DAYS,
             'reminder' => $request->get_param('reminder') ?? false,
+            'fee_basis' => (string) $request->get_param('fee_basis'),
         ];
     }
 

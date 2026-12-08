@@ -124,6 +124,8 @@ export interface RequestForm {
   secretary_approved: boolean;
   expires_in_days: number;
   reminder: boolean;
+  /** Set when the amount came from the fee calculator: what it is made of. */
+  fee_basis?: string;
 }
 
 export interface Preview {
@@ -141,6 +143,7 @@ export interface Preview {
     expires_at: string | null;
     reminder: boolean;
     remind_at: string | null;
+    fee_basis: string | null;
   };
   open_requests: PaymentRequest[];
   recently_paid: PaymentRequest[];

@@ -1,6 +1,5 @@
+import {CLUB_COORDINATES} from './pricing/membership-pricing';
+
 export const AppConfig = {
-  baseCoordinates: {
-    latitude: 51.251452,
-    longitude: 0.182492
-  }
+  baseCoordinates: CLUB_COORDINATES,
 };
