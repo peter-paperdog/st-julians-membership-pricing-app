@@ -12,6 +12,10 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     protected PaymentRequestService $service;
     protected int $staff;
     protected int $subscriber;
+    /** @var array<int, array<string, mixed>> Every wp_mail call in the test (nothing is sent). */
+    protected array $mails = [];
+    /** @var callable */
+    private $mailCapture;
 
     protected function setUp(): void
     {
@@ -24,6 +28,25 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $this->staff = self::user('test-staff', 'editor', true);
         $this->subscriber = self::user('test-subscriber', 'subscriber', false);
         wp_set_current_user(0);
+
+        $this->mails = [];
+        $this->mailCapture = function ($null, $atts) {
+            $this->mails[] = $atts;
+            return true;
+        };
+        add_filter('pre_wp_mail', $this->mailCapture, 10, 2);
+    }
+
+    protected function tearDown(): void
+    {
+        remove_filter('pre_wp_mail', $this->mailCapture, 10);
+        parent::tearDown();
+    }
+
+    /** @return array<int, array<string, mixed>> Mails whose subject contains $needle. */
+    protected function mailsAbout(string $needle): array
+    {
+        return array_values(array_filter($this->mails, static fn ($m) => str_contains((string) $m['subject'], $needle)));
     }
 
     protected static function user(string $login, string $role, bool $canManage): int

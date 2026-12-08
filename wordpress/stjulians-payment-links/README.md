@@ -45,6 +45,8 @@ define('STJ_PAYLINKS_STRIPE_WEBHOOK_SECRET', 'whsec_…');
 // define('STJ_PAYLINKS_CLUB_NAME', 'St Julians Club');
 // define('STJ_PAYLINKS_MAX_PENCE', 1000000);            // highest amount staff may request (default £10,000)
 // define('STJ_PAYLINKS_EMAIL_RETENTION_DAYS', 90);      // member emails are erased this long after paid/cancelled
+// define('STJ_PAYLINKS_NOTIFY_EMAILS', 'secretary@stjulians.co.uk, office@stjulians.co.uk'); // also told about payments
+// define('STJ_PAYLINKS_MEMBER_RECEIPTS', false);        // stop the plugin's own payment receipt to members
 ```
 
 A live key without `STJ_PAYLINKS_ALLOW_LIVE` is refused, and the staff screen says why.
@@ -71,8 +73,21 @@ real cron job (`wp cron event run --due-now`) if expiry must be exact to the hou
 Refunds made in the Stripe Dashboard appear on the request through the refund webhooks or the
 "Check refunds" button; the plugin always reads the amounts from the Stripe API, not from the event.
 
-Emails go out through `wp_mail`, so the site's mailer (e.g. WP Mail SMTP) must work. If it doesn't,
-staff can copy the email text from the request page instead.
+### Emails
+
+All emails go out through `wp_mail`, so the site's mailer (e.g. WP Mail SMTP) must work. If it doesn't,
+staff can copy the payment request email from the request page instead. A failed send never stops a payment
+from being recorded; it shows in the request's history (in red), without the address.
+
+| Email | To | When |
+|---|---|---|
+| Payment request | member | staff press "Email the link" |
+| Reminder | member | ticked on the form: 3 days before the link expires (or after 7 days without expiry), once, only while still unpaid; checked by the hourly cron job |
+| Receipt | member | when paid, if the request has an email address (turn off with `STJ_PAYLINKS_MEMBER_RECEIPTS` if Stripe's own receipts are enough) |
+| Paid | staff | when paid: the request's creator plus `STJ_PAYLINKS_NOTIFY_EMAILS` |
+| Alert | staff | payment of the wrong amount, a second payment, payment after cancellation (no member receipt then), refund made in the Stripe Dashboard; each problem once |
+
+Staff emails link to the request in wp-admin and leave out the member's email address.
 
 ## Local development
 

@@ -240,6 +240,35 @@ final class Repository
         return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
     }
 
+    /**
+     * Active requests whose reminder is due and not sent yet.
+     *
+     * @return PaymentRequest[]
+     */
+    public function findDueReminders(int $limit = 50): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE status = 'active' AND remind_at IS NOT NULL AND remind_at <= %s AND reminded_at IS NULL AND email IS NOT NULL ORDER BY remind_at LIMIT %d",
+            self::now(),
+            $limit
+        ));
+        return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
+    }
+
+    /** Marks the reminder as sent before sending, so two cron runs cannot both send it. */
+    public function claimReminder(int $id): bool
+    {
+        global $wpdb;
+        $now = self::now();
+        return (int) $wpdb->query($wpdb->prepare(
+            'UPDATE ' . Schema::requestsTable() . " SET reminded_at = %s, updated_at = %s WHERE id = %d AND status = 'active' AND reminded_at IS NULL",
+            $now,
+            $now,
+            $id
+        )) === 1;
+    }
+
     public function findByPaymentRef(string $provider, string $paymentRef): ?PaymentRequest
     {
         global $wpdb;

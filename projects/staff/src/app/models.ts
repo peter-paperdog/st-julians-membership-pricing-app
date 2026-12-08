@@ -30,6 +30,13 @@ export interface StaffConfig {
   /** Days a new link stays payable; 0 = no expiry. */
   expiry_options: number[];
   default_expiry_days: number;
+  notifications: {
+    /** Club addresses (wp-config) that get payment emails besides the request's creator. */
+    extra_recipients: number;
+    member_receipts: boolean;
+    reminder_days_before_expiry: number;
+    reminder_days_without_expiry: number;
+  };
 }
 
 export interface PaymentRequest {
@@ -62,6 +69,8 @@ export interface PaymentRequest {
   refunded_pence: number;
   refunded_formatted: string;
   refundable_pence: number;
+  remind_at: string | null;
+  reminded_at: string | null;
   last_error: string | null;
 }
 
@@ -114,6 +123,7 @@ export interface RequestForm {
   email: string;
   secretary_approved: boolean;
   expires_in_days: number;
+  reminder: boolean;
 }
 
 export interface Preview {
@@ -129,6 +139,8 @@ export interface Preview {
     secretary_approved: boolean;
     expires_in_days: number;
     expires_at: string | null;
+    reminder: boolean;
+    remind_at: string | null;
   };
   open_requests: PaymentRequest[];
   recently_paid: PaymentRequest[];

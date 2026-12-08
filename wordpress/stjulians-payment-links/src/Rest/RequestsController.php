@@ -4,6 +4,7 @@ namespace StJulians\PaymentLinks\Rest;
 
 use StJulians\PaymentLinks\EmailTemplate;
 use StJulians\PaymentLinks\Money;
+use StJulians\PaymentLinks\Notifier;
 use StJulians\PaymentLinks\PaymentRequest;
 use StJulians\PaymentLinks\PaymentRequestService;
 use StJulians\PaymentLinks\Plugin;
@@ -84,6 +85,12 @@ final class RequestsController
             'refund_reasons' => PaymentRequestService::REFUND_REASONS,
             'expiry_options' => PaymentRequestService::EXPIRY_OPTIONS,
             'default_expiry_days' => PaymentRequestService::DEFAULT_EXPIRY_DAYS,
+            'notifications' => [
+                'extra_recipients' => count(Notifier::configuredRecipients()),
+                'member_receipts' => Notifier::memberReceiptsEnabled(),
+                'reminder_days_before_expiry' => PaymentRequestService::REMINDER_DAYS_BEFORE_EXPIRY,
+                'reminder_days_without_expiry' => PaymentRequestService::REMINDER_DAYS_WITHOUT_EXPIRY,
+            ],
         ]));
     }
 
@@ -190,6 +197,7 @@ final class RequestsController
             'email' => (string) $request->get_param('email'),
             'secretary_approved' => $request->get_param('secretary_approved'),
             'expires_in_days' => $request->get_param('expires_in_days') ?? PaymentRequestService::DEFAULT_EXPIRY_DAYS,
+            'reminder' => $request->get_param('reminder') ?? false,
         ];
     }
 

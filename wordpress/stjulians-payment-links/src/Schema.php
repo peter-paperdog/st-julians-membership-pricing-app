@@ -4,7 +4,7 @@ namespace StJulians\PaymentLinks;
 
 final class Schema
 {
-    public const VERSION = '2';
+    public const VERSION = '3';
     public const VERSION_OPTION = 'stj_paylinks_schema_version';
 
     public static function requestsTable(): string
@@ -62,6 +62,8 @@ final class Schema
   cancelled_at datetime DEFAULT NULL,
   expires_at datetime DEFAULT NULL,
   refunded_pence int(10) unsigned NOT NULL DEFAULT 0,
+  remind_at datetime DEFAULT NULL,
+  reminded_at datetime DEFAULT NULL,
   last_error varchar(255) DEFAULT NULL,
   PRIMARY KEY  (id),
   UNIQUE KEY public_id (public_id),
@@ -70,7 +72,8 @@ final class Schema
   KEY member_lookup (request_type,member_reference),
   KEY provider_link (provider_link_id),
   KEY status (status),
-  KEY expiry (status,expires_at)
+  KEY expiry (status,expires_at),
+  KEY reminder (status,remind_at)
 ) {$charset};");
 
         // One row per refund attempt. The idempotency key comes from the staff screen, so a double click

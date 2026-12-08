@@ -29,5 +29,7 @@ describe('format', () => {
     expect(isWarningEvent('duplicate_payment')).toBeTrue();
     expect(isWarningEvent('mode_mismatch')).toBeTrue();
     expect(isWarningEvent('paid')).toBeFalse();
+    expect(isWarningEvent('receipt_failed')).toBeTrue();
+    expect(isWarningEvent('reminder_sent')).toBeFalse();
   });
 });

@@ -17,7 +17,9 @@ use StJulians\PaymentLinks\Provider\RefundResult;
  *  - a request is marked paid only from provider data (webhook or API), and only once;
  *  - an expired link is deactivated like a cancellation: only after checking it was not paid;
  *  - refunds never exceed the payment: every refund (also one in progress) reserves its amount,
- *    and a refund key from the staff screen makes a retry replay the same provider refund.
+ *    and a refund key from the staff screen makes a retry replay the same provider refund;
+ *  - notification emails are sent once per state change (after the conditional update that made it)
+ *    and a mail failure never undoes or blocks the change; it is recorded as an event.
  */
 final class PaymentRequestService
 {
@@ -28,14 +30,21 @@ final class PaymentRequestService
     public const EXPIRY_OPTIONS = [7, 14, 30, 90, 0];
     public const DEFAULT_EXPIRY_DAYS = 14;
 
+    /** A reminder goes this many days before the link expires, or after this many days without expiry. */
+    public const REMINDER_DAYS_BEFORE_EXPIRY = 3;
+    public const REMINDER_DAYS_WITHOUT_EXPIRY = 7;
+
     public const REFUND_REASONS = [
         'requested_by_customer' => 'Requested by the member',
         'duplicate' => 'Duplicate payment',
         'other' => 'Other',
     ];
 
-    public function __construct(private Repository $repo, private ?Provider $provider)
+    private Notifier $notifier;
+
+    public function __construct(private Repository $repo, private ?Provider $provider, ?Notifier $notifier = null)
     {
+        $this->notifier = $notifier ?? new Notifier();
     }
 
     public function provider(): ?Provider
@@ -73,6 +82,8 @@ final class PaymentRequestService
                 'secretary_approved' => $data['secretary_approved'],
                 'expires_in_days' => $data['expires_in_days'],
                 'expires_at' => $data['expires_in_days'] ? gmdate('c', time() + $data['expires_in_days'] * DAY_IN_SECONDS) : null,
+                'reminder' => $data['reminder'],
+                'remind_at' => $data['reminder'] ? gmdate('c', time() + self::reminderOffset($data['expires_in_days'])) : null,
             ],
             'open_requests' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findOpenFor($data['request_type'], $data['member_reference'])),
             'recently_paid' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findRecentlyPaidFor($data['request_type'], $data['member_reference'])),
@@ -140,6 +151,7 @@ final class PaymentRequestService
                 'replaces_id' => $open ? $open[count($open) - 1]->id : null,
                 'created_by' => $userId,
                 'expires_at' => $data['expires_in_days'] ? Repository::now($data['expires_in_days'] * DAY_IN_SECONDS) : null,
+                'remind_at' => $data['reminder'] ? Repository::now(self::reminderOffset($data['expires_in_days'])) : null,
                 'locked_until' => Repository::now(self::LOCK_SECONDS),
             ]);
             if ($id === null) {
@@ -157,6 +169,7 @@ final class PaymentRequestService
         $this->repo->addEvent($id, 'created', $userId, [
             'amount_pence' => $data['amount_pence'],
             'secretary_approved' => $data['secretary_approved'],
+            'reminder' => $data['reminder'],
             'replaces' => array_map(static fn (PaymentRequest $r) => $r->public_id, $open),
         ]);
 
@@ -240,14 +253,18 @@ final class PaymentRequestService
         ];
 
         if ($payment->amountPence !== $request->amount_pence || strtoupper($payment->currency) !== $request->currency) {
-            $this->repo->addEvent($request->id, 'payment_mismatch', null, $details, $providerEventId);
+            if ($this->repo->addEvent($request->id, 'payment_mismatch', null, $details, $providerEventId)) {
+                $this->alertStaff($request, 'payment_mismatch', $details, $payment->reference);
+            }
             return $request;
         }
 
         if ($request->status === PaymentRequest::STATUS_PAID) {
             if ($request->provider_payment_ref !== $payment->reference) {
                 // A second, different payment for the same request: staff must refund one.
-                $this->repo->addEvent($request->id, 'duplicate_payment', null, $details, $providerEventId);
+                if ($this->repo->addEvent($request->id, 'duplicate_payment', null, $details, $providerEventId)) {
+                    $this->alertStaff($request, 'duplicate_payment', $details, $payment->reference);
+                }
             }
             return $request;
         }
@@ -276,6 +293,7 @@ final class PaymentRequestService
                     $this->repo->addEvent($request->id, 'deactivate_after_payment_failed', null, ['error' => $e->getMessage()]);
                 }
             }
+            $this->notifyPaid($this->mustFind($request->id), $event);
         } else {
             // Another process recorded it first; re-read and treat as a duplicate notice if needed.
             return $this->recordPaymentAgainstFresh($request->id, $payment, $details, $providerEventId);
@@ -299,17 +317,7 @@ final class PaymentRequestService
             throw new ServiceException('no_email', 'This request has no email address. Copy the email text into the club mailbox instead.', 409);
         }
 
-        $mail = EmailTemplate::build($request);
-        $setAltBody = static function ($phpmailer) use ($mail): void {
-            $phpmailer->AltBody = $mail['text'];
-        };
-        add_action('phpmailer_init', $setAltBody);
-        try {
-            $sent = wp_mail($request->email, $mail['subject'], $mail['html'], ['Content-Type: text/html; charset=UTF-8']);
-        } finally {
-            remove_action('phpmailer_init', $setAltBody);
-        }
-        if (!$sent) {
+        if (!$this->notifier->send($request->email, EmailTemplate::build($request))) {
             $this->repo->addEvent($request->id, 'email_failed', $userId);
             throw new ServiceException('email_failed', 'The email could not be sent. Copy the email text into the club mailbox instead.', 502);
         }
@@ -349,6 +357,36 @@ final class PaymentRequestService
             }
         }
         return $count;
+    }
+
+    /**
+     * Emails the member a reminder for each active, unpaid request whose reminder is due (run by the
+     * hourly cron job, after expiry). Each reminder is claimed before sending, so it goes at most once.
+     *
+     * @return int Number of reminders sent.
+     */
+    public function sendDueReminders(int $limit = 50): int
+    {
+        $sent = 0;
+        foreach ($this->repo->findDueReminders($limit) as $request) {
+            if ($request->isExpired() || !$this->repo->claimReminder($request->id)) {
+                continue;
+            }
+            if ($request->email !== null && $this->notifier->send($request->email, EmailTemplate::reminder($request))) {
+                $this->repo->addEvent($request->id, 'reminder_sent', null);
+                $sent++;
+            } else {
+                $this->repo->addEvent($request->id, 'reminder_failed', null);
+            }
+        }
+        return $sent;
+    }
+
+    /** Seconds from now until the reminder of a link valid for $expiryDays (0 = no expiry). */
+    public static function reminderOffset(int $expiryDays): int
+    {
+        $days = $expiryDays > 0 ? $expiryDays - self::REMINDER_DAYS_BEFORE_EXPIRY : self::REMINDER_DAYS_WITHOUT_EXPIRY;
+        return max(1, $days) * DAY_IN_SECONDS;
     }
 
     /**
@@ -471,11 +509,14 @@ final class PaymentRequestService
                 'provider_refund_id' => $refund->id,
                 'created_by' => null,
             ]);
-            $this->repo->addEvent($request->id, 'refund_found', $userId, [
+            $found = [
                 'amount_pence' => $refund->amountPence,
                 'refund_id' => $refund->id,
                 'status' => $refund->status,
-            ], $providerEventId !== null ? $providerEventId . ':' . $refund->id : null);
+            ];
+            if ($this->repo->addEvent($request->id, 'refund_found', $userId, $found, $providerEventId !== null ? $providerEventId . ':' . $refund->id : null)) {
+                $this->alertStaff($request, 'refund_found', $found, $refund->id);
+            }
         }
         $this->repo->recomputeRefunded($request->id);
         return $this->mustFind($request->id);
@@ -604,6 +645,43 @@ final class PaymentRequestService
         }
     }
 
+    /** Tells staff, and the member (receipt), that the request has been paid. */
+    private function notifyPaid(PaymentRequest $request, string $event): void
+    {
+        $staff = $this->notifier->staffRecipients($request);
+        if ($staff) {
+            $ok = $this->notifier->send($staff, EmailTemplate::staffPaid($request, $event));
+            $this->repo->addEvent($request->id, $ok ? 'staff_notified' : 'staff_notify_failed', null, ['recipients' => count($staff)]);
+        }
+        // No receipt for a payment after cancellation: staff may refund it and should talk to the member first.
+        if ($event === 'paid' && $request->email !== null && Notifier::memberReceiptsEnabled()) {
+            $ok = $this->notifier->send($request->email, EmailTemplate::receipt($request));
+            $this->repo->addEvent($request->id, $ok ? 'receipt_sent' : 'receipt_failed', null);
+        }
+    }
+
+    /**
+     * Emails staff about something that needs checking. The same problem (event + provider reference)
+     * is reported once, even when it is seen again through a status check that has no provider event id.
+     *
+     * @param array<string, mixed> $details
+     */
+    private function alertStaff(PaymentRequest $request, string $event, array $details, string $reference): void
+    {
+        $mail = EmailTemplate::staffAlert($request, $event, $details);
+        $staff = $this->notifier->staffRecipients($request);
+        if ($mail === null || !$staff) {
+            return;
+        }
+        $flag = 'stj_paylinks_alert_' . md5($request->id . '|' . $event . '|' . $reference);
+        if (get_transient($flag)) {
+            return;
+        }
+        set_transient($flag, 1, 30 * DAY_IN_SECONDS);
+        $ok = $this->notifier->send($staff, $mail);
+        $this->repo->addEvent($request->id, $ok ? 'staff_alerted' : 'staff_notify_failed', null, ['about' => $event, 'recipients' => count($staff)]);
+    }
+
     /**
      * @param array<string, mixed> $details
      */
@@ -611,7 +689,9 @@ final class PaymentRequestService
     {
         $fresh = $this->mustFind($id);
         if ($fresh->status === PaymentRequest::STATUS_PAID && $fresh->provider_payment_ref !== $payment->reference) {
-            $this->repo->addEvent($id, 'duplicate_payment', null, $details, $providerEventId);
+            if ($this->repo->addEvent($id, 'duplicate_payment', null, $details, $providerEventId)) {
+                $this->alertStaff($fresh, 'duplicate_payment', $details, $payment->reference);
+            }
         }
         return $fresh;
     }
@@ -663,7 +743,7 @@ final class PaymentRequestService
 
     /**
      * @param array<string, mixed> $input
-     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int}
+     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int, reminder: bool}
      */
     public function validate(array $input): array
     {
@@ -702,6 +782,11 @@ final class PaymentRequestService
             $errors['expires_in_days'] = 'Choose how long the link stays valid.';
         }
 
+        $reminder = filter_var($input['reminder'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        if ($reminder && $email === '') {
+            $errors['reminder'] = 'Add the member\'s email address to send a reminder, or untick the reminder.';
+        }
+
         $approved = filter_var($input['secretary_approved'] ?? false, FILTER_VALIDATE_BOOLEAN);
         if (RequestType::isValid($type) && RequestType::requiresSecretaryApproval($type) && !$approved) {
             $errors['secretary_approved'] = 'Confirm that the Club Secretary has approved this new membership.';
@@ -718,6 +803,7 @@ final class PaymentRequestService
             'email' => $email !== '' ? strtolower($email) : null,
             'secretary_approved' => (bool) $approved,
             'expires_in_days' => $expiry,
+            'reminder' => (bool) $reminder,
         ];
     }
 

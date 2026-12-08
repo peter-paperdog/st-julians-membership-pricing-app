@@ -56,6 +56,13 @@ const EVENT_LABELS: Record<string, string> = {
   refund_failed: 'Refund refused',
   refund_unconfirmed: 'Refund not confirmed by the provider: press Refund again',
   refund_found: 'Refund found at the provider (made in its dashboard)',
+  staff_notified: 'Staff emailed about the payment',
+  staff_alerted: 'Staff alerted by email',
+  staff_notify_failed: 'Staff email could not be sent',
+  receipt_sent: 'Receipt emailed to the member',
+  receipt_failed: 'Receipt email could not be sent',
+  reminder_sent: 'Reminder emailed to the member',
+  reminder_failed: 'Reminder email could not be sent',
 };
 
 const REFUND_STATUS_LABELS: Record<string, string> = {
@@ -87,5 +94,5 @@ export function eventLabel(event: string): string {
 export function isWarningEvent(event: string): boolean {
   return ['paid_after_cancel', 'payment_mismatch', 'duplicate_payment', 'create_failed', 'replace_failed',
     'email_failed', 'deactivate_after_payment_failed', 'create_unconfirmed', 'mode_mismatch', 'expire_failed', 'refund_failed',
-    'refund_unconfirmed'].includes(event);
+    'refund_unconfirmed', 'staff_notify_failed', 'receipt_failed', 'reminder_failed'].includes(event);
 }

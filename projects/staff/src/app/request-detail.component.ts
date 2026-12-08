@@ -29,6 +29,9 @@ import {RefundPanelComponent} from './refund-panel.component';
           @if (r.status === 'active' || r.status === 'creating' || r.status === 'failed') {
             <tr><th>Link valid until</th><td>{{ r.expires_at ? formatDate(r.expires_at) : 'No expiry' }}</td></tr>
           }
+          @if (r.remind_at) {
+            <tr><th>Reminder</th><td>{{ reminderText(r) }}</td></tr>
+          }
           @if (r.refunded_pence > 0) { <tr><th>Refunded</th><td>{{ r.refunded_formatted }}</td></tr> }
           <tr><th>Provider</th><td>{{ r.provider }} ({{ r.provider_mode }})
             @if (r.provider_link_id) { <span class="stj-muted"> · link {{ r.provider_link_id }}</span> }</td></tr>
@@ -150,6 +153,13 @@ export class RequestDetailComponent implements OnChanges, OnDestroy {
   readonly statusClass = statusClass;
   readonly eventLabel = eventLabel;
   readonly isWarningEvent = isWarningEvent;
+
+  reminderText(r: PaymentRequestDetail): string {
+    if (r.reminded_at) {
+      return 'Emailed ' + formatDate(r.reminded_at);
+    }
+    return r.status === 'active' ? 'Will be emailed on ' + formatDate(r.remind_at) + ' if still unpaid' : 'Not sent (no longer needed)';
+  }
 
   ngOnChanges(): void {
     this.r.set(null);

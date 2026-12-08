@@ -21,7 +21,7 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
     @if (!preview()) {
       <div class="stj-card">
         <h2>New payment request</h2>
-        <p class="stj-muted">The member receives a link to pay this exact amount once, by card.</p>
+        <p class="stj-muted">The member receives a link to pay this exact amount once, by card. {{ whoIsNotified() }}</p>
         <form (ngSubmit)="review()" #f="ngForm" novalidate>
           <table class="form-table" role="presentation">
             <tr>
@@ -57,7 +57,7 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
               <th scope="row"><label for="stj-email">Member's email</label></th>
               <td>
                 <input id="stj-email" name="email" type="email" class="regular-text" [(ngModel)]="form.email" autocomplete="off">
-                <p class="description">Optional. Needed only if you want to send the link from here.</p>
+                <p class="description">Optional. Needed to email the link{{ config.notifications.member_receipts ? ', a reminder and a receipt' : ' and a reminder' }} from here.</p>
                 @if (fieldError('email'); as m) { <span class="stj-field-error">{{ m }}</span> }
               </td>
             </tr>
@@ -69,6 +69,15 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
                 </select>
                 <p class="description">After this the link stops working and the member needs a new one.</p>
                 @if (fieldError('expires_in_days'); as m) { <span class="stj-field-error">{{ m }}</span> }
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Reminder</th>
+              <td>
+                <label><input type="checkbox" name="reminder" [(ngModel)]="form.reminder" [disabled]="!form.email.trim()">
+                  {{ reminderLabel() }}</label>
+                @if (!form.email.trim()) { <p class="description">Add the member's email address to send a reminder.</p> }
+                @if (fieldError('reminder'); as m) { <span class="stj-field-error">{{ m }}</span> }
               </td>
             </tr>
             @if (selectedType()?.requires_secretary_approval) {
@@ -98,6 +107,10 @@ import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './forma
             <tr><th>Amount</th><td><strong>{{ p.request.amount_formatted }}</strong></td></tr>
             <tr><th>Member's email</th><td>{{ p.request.email ?? '(none: you will copy the link yourself)' }}</td></tr>
             <tr><th>Link valid until</th><td>{{ p.request.expires_at ? formatDate(p.request.expires_at) : 'No expiry' }}</td></tr>
+            <tr><th>Reminder</th><td>{{ p.request.remind_at ? 'Emailed on ' + formatDate(p.request.remind_at) + ' if still unpaid' : 'None' }}</td></tr>
+            @if (p.request.email && config.notifications.member_receipts) {
+              <tr><th>Receipt</th><td>Emailed to the member when they pay</td></tr>
+            }
             @if (p.request.secretary_approved) {
               <tr><th>Approval</th><td>Club Secretary approved</td></tr>
             }
@@ -154,7 +167,7 @@ export class NewRequestComponent implements OnInit {
   readonly error = signal<ApiError | null>(null);
   readonly busy = signal(false);
 
-  form: RequestForm = {request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14};
+  form: RequestForm = {request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14, reminder: false};
   confirmReplace = false;
   confirmDuplicate = false;
 
@@ -175,6 +188,18 @@ export class NewRequestComponent implements OnInit {
     return this.config.request_types.find(t => t.id === this.form.request_type);
   }
 
+  reminderLabel(): string {
+    const n = this.config.notifications;
+    return this.form.expires_in_days > 0
+      ? `Email the member a reminder ${n.reminder_days_before_expiry} days before the link expires, if still unpaid`
+      : `Email the member a reminder after ${n.reminder_days_without_expiry} days, if still unpaid`;
+  }
+
+  whoIsNotified(): string {
+    const extra = this.config.notifications.extra_recipients;
+    return 'You get an email when it is paid' + (extra ? `, and so ${extra === 1 ? 'does 1 club address' : `do ${extra} club addresses`}.` : '.');
+  }
+
   fieldError(field: string): string | undefined {
     return this.error()?.fields[field];
   }
@@ -182,6 +207,9 @@ export class NewRequestComponent implements OnInit {
   review(): void {
     if (!this.selectedType()?.requires_secretary_approval) {
       this.form.secretary_approved = false;
+    }
+    if (!this.form.email.trim()) {
+      this.form.reminder = false;
     }
     this.busy.set(true);
     this.error.set(null);

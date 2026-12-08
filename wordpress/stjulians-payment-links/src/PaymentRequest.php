@@ -45,6 +45,9 @@ final class PaymentRequest
     public ?string $expires_at;
     /** Refunds that succeeded or are on their way back to the member. */
     public int $refunded_pence;
+    /** When to email the member a reminder if the link is still unpaid (null: no reminder). */
+    public ?string $remind_at;
+    public ?string $reminded_at;
     public ?string $last_error;
 
     public static function fromRow(object $row): self
@@ -76,6 +79,8 @@ final class PaymentRequest
         $r->cancelled_at = $row->cancelled_at ?: null;
         $r->expires_at = ($row->expires_at ?? null) ?: null;
         $r->refunded_pence = (int) ($row->refunded_pence ?? 0);
+        $r->remind_at = ($row->remind_at ?? null) ?: null;
+        $r->reminded_at = ($row->reminded_at ?? null) ?: null;
         $r->last_error = $row->last_error ?: null;
         return $r;
     }
@@ -164,6 +169,8 @@ final class PaymentRequest
             'refunded_pence' => $this->refunded_pence,
             'refunded_formatted' => Money::format($this->refunded_pence),
             'refundable_pence' => $this->refundablePence(),
+            'remind_at' => self::isoUtc($this->remind_at),
+            'reminded_at' => self::isoUtc($this->reminded_at),
             'last_error' => $this->last_error,
         ];
     }

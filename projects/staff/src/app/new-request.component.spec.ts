@@ -25,7 +25,7 @@ describe('NewRequestComponent', () => {
   afterEach(() => http.verify());
 
   function fill(type = 'booking_deposit'): void {
-    component.form = {request_type: type, member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true, expires_in_days: 30};
+    component.form = {request_type: type, member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true, expires_in_days: 30, reminder: false};
   }
 
   function createButton(): HTMLButtonElement {
@@ -107,5 +107,40 @@ describe('NewRequestComponent', () => {
       {status: 503, statusText: 'Unavailable'});
     expect(component.preview()).not.toBeNull();
     expect(component.busy()).toBeFalse();
+  });
+
+  it('offers a reminder only with an email address and drops it without one', async () => {
+    component.form.request_type = 'booking_deposit';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const box = () => fixture.nativeElement.querySelector('input[name="reminder"]') as HTMLInputElement;
+    expect(box().disabled).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('3 days before the link expires');
+
+    fill();
+    component.form.reminder = true;
+    component.review();
+    expect(http.expectOne(r => r.url.endsWith('/requests/preview')).request.body.reminder).toBeFalse();
+  });
+
+  it('sends the reminder choice and shows when it will go', () => {
+    fill();
+    component.form.email = 'member@example.test';
+    component.form.reminder = true;
+    component.review();
+    const req = http.expectOne(r => r.url.endsWith('/requests/preview'));
+    expect(req.request.body.reminder).toBeTrue();
+    const p = preview();
+    req.flush({...p, request: {...p.request, email: 'member@example.test', reminder: true, remind_at: '2026-12-19T16:28:46+00:00'}});
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('if still unpaid');
+    expect(text).toContain('Emailed to the member when they pay');
+  });
+
+  it('says who is emailed when the request is paid', () => {
+    expect(component.whoIsNotified()).toBe('You get an email when it is paid.');
+    component.config = {...CONFIG, notifications: {...CONFIG.notifications, extra_recipients: 2}};
+    expect(component.whoIsNotified()).toContain('so do 2 club addresses');
   });
 });

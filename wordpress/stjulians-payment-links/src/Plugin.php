@@ -73,8 +73,10 @@ final class Plugin
             self::service()->repository()->purgeEmails(self::emailRetentionDays());
         });
 
+        // Hourly: expire links that have run out, then remind members whose links are still unpaid.
         add_action(self::EXPIRY_HOOK, static function (): void {
             self::service()->expireDue();
+            self::service()->sendDueReminders();
         });
 
         // Build the service (and read the STJ_PAYLINKS_* constants) only when a request needs it, not here:
