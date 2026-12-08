@@ -1,7 +1,7 @@
 import {Injectable, inject} from '@angular/core';
 import {HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpParams} from '@angular/common/http';
 import {Observable, catchError, throwError} from 'rxjs';
-import {ApiError, PaymentRequestDetail, Preview, RefundForm, RequestForm, RequestList, StaffConfig} from './models';
+import {ApiError, PaymentRequestDetail, Preview, RefundForm, ReportExport, ReportSummary, RequestForm, RequestList, StaffConfig} from './models';
 
 /** Rendered by AdminPage.php into the admin screen before the app loads. */
 interface BootConfig {
@@ -47,6 +47,16 @@ export class ApiService {
       params = params.set('search', search);
     }
     return this.wrap(this.http.get<RequestList>(this.root + 'requests', {params}));
+  }
+
+  reportSummary(from: string, to: string, mode: string): Observable<ReportSummary> {
+    const params = new HttpParams().set('from', from).set('to', to).set('mode', mode);
+    return this.wrap(this.http.get<ReportSummary>(this.root + 'reports/summary', {params}));
+  }
+
+  reportExport(from: string, to: string, mode: string): Observable<ReportExport> {
+    const params = new HttpParams().set('from', from).set('to', to).set('mode', mode);
+    return this.wrap(this.http.get<ReportExport>(this.root + 'reports/export', {params}));
   }
 
   get(id: number): Observable<PaymentRequestDetail> {

@@ -43,3 +43,5 @@
 .stj-paylinks-wrap .stj-fee { background: #f6f7f7; border-left-color: #2271b1; max-width: 640px; }
 .stj-paylinks-wrap .stj-fee label { margin-right: 1em; white-space: nowrap; }
 .stj-paylinks-wrap .stj-fee-postcode { white-space: nowrap; }
+.stj-paylinks-wrap .stj-report-filters label { margin-right: 1em; white-space: nowrap; }
+.stj-paylinks-wrap .stj-report tfoot th { font-weight: 600; }

@@ -151,6 +151,32 @@ export interface Preview {
   provider: ProviderInfo | null;
 }
 
+export interface ReportRow {
+  request_type?: string;
+  label?: string;
+  payments: number;
+  received_pence: number;
+  refunds: number;
+  refunded_pence: number;
+  net_pence: number;
+  outstanding: number;
+  outstanding_pence: number;
+}
+
+export interface ReportSummary {
+  from: string;
+  to: string;
+  mode: 'live' | 'test';
+  rows: ReportRow[];
+  total: ReportRow;
+}
+
+export interface ReportExport {
+  filename: string;
+  rows: number;
+  csv: string;
+}
+
 /** A refused request, as WordPress serialises a WP_Error. */
 export interface ApiError {
   code: string;

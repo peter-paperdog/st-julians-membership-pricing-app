@@ -269,6 +269,58 @@ final class Repository
         )) === 1;
     }
 
+    /**
+     * Requests paid in [$fromUtc, $toUtc) in the given provider mode, oldest first.
+     *
+     * @return object[] Request rows.
+     */
+    public function paidBetween(string $fromUtc, string $toUtc, string $mode): array
+    {
+        global $wpdb;
+        return $wpdb->get_results($wpdb->prepare(
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE status = 'paid' AND paid_at >= %s AND paid_at < %s AND provider_mode = %s ORDER BY paid_at, id",
+            $fromUtc,
+            $toUtc,
+            $mode
+        )) ?: [];
+    }
+
+    /**
+     * Refunds that succeeded or are on their way, recorded in [$fromUtc, $toUtc), with their request's fields.
+     *
+     * @return object[] Refund rows plus public_id, request_type, member_reference, currency, provider_payment_ref.
+     */
+    public function refundsBetween(string $fromUtc, string $toUtc, string $mode): array
+    {
+        global $wpdb;
+        return $wpdb->get_results($wpdb->prepare(
+            'SELECT f.*, r.public_id, r.request_type, r.member_reference, r.currency, r.provider_payment_ref FROM ' . Schema::refundsTable() . ' f'
+            . ' JOIN ' . Schema::requestsTable() . " r ON r.id = f.request_id WHERE f.status IN ('succeeded','pending') AND f.created_at >= %s AND f.created_at < %s AND r.provider_mode = %s ORDER BY f.created_at, f.id",
+            $fromUtc,
+            $toUtc,
+            $mode
+        )) ?: [];
+    }
+
+    /**
+     * Active (unpaid) requests right now, per type.
+     *
+     * @return array<string, array{count: int, pence: int}>
+     */
+    public function outstanding(string $mode): array
+    {
+        global $wpdb;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            'SELECT request_type, COUNT(*) AS n, SUM(amount_pence) AS pence FROM ' . Schema::requestsTable() . " WHERE status = 'active' AND provider_mode = %s GROUP BY request_type",
+            $mode
+        )) ?: [];
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row->request_type] = ['count' => (int) $row->n, 'pence' => (int) $row->pence];
+        }
+        return $out;
+    }
+
     public function findByPaymentRef(string $provider, string $paymentRef): ?PaymentRequest
     {
         global $wpdb;

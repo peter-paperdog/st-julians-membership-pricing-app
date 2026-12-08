@@ -4,26 +4,33 @@ import {StaffConfig} from './models';
 import {RequestListComponent} from './request-list.component';
 import {NewRequestComponent} from './new-request.component';
 import {RequestDetailComponent} from './request-detail.component';
+import {ReportComponent} from './report.component';
 
-type Route = {view: 'list'} | {view: 'new'} | {view: 'detail'; id: number};
+type Route = {view: 'list'} | {view: 'new'} | {view: 'report'} | {view: 'detail'; id: number};
 
-/** Parses the admin page's hash: #/ (list), #/new, #/request/12. Keeps the WP admin URL untouched. */
+/** Parses the admin page's hash: #/ (list), #/new, #/report, #/request/12. Keeps the WP admin URL untouched. */
 function parseHash(hash: string): Route {
   const m = /^#\/request\/(\d+)$/.exec(hash);
   if (m) {
     return {view: 'detail', id: Number(m[1])};
   }
-  return hash === '#/new' ? {view: 'new'} : {view: 'list'};
+  if (hash === '#/new') {
+    return {view: 'new'};
+  }
+  return hash === '#/report' ? {view: 'report'} : {view: 'list'};
 }
 
 @Component({
   selector: 'stj-payment-links-root',
   standalone: true,
-  imports: [RequestListComponent, NewRequestComponent, RequestDetailComponent],
+  imports: [RequestListComponent, NewRequestComponent, RequestDetailComponent, ReportComponent],
   template: `
     <h1 class="wp-heading-inline">Payment links</h1>
     @if (config()?.can_manage && config()?.provider && route().view !== 'new') {
       <a class="page-title-action" href="#/new">New payment request</a>
+    }
+    @if (config() && route().view !== 'report') {
+      <a class="page-title-action" href="#/report">Report</a>
     }
     @if (config()?.provider; as p) {
       <span class="stj-badge" [class.stj-badge--test]="p.mode === 'test'" [class.stj-badge--live]="p.mode === 'live'"
@@ -51,6 +58,9 @@ function parseHash(hash: string): Route {
       @switch (route().view) {
         @case ('new') {
           <stj-new-request [config]="c" (created)="go('#/request/' + $event)" (cancelled)="go('#/')"/>
+        }
+        @case ('report') {
+          <stj-report [config]="c"/>
         }
         @case ('detail') {
           <stj-request-detail [id]="detailId()" [config]="c" (back)="go('#/')" (open)="go('#/request/' + $event)"/>

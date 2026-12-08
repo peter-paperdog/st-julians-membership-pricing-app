@@ -9,6 +9,7 @@ use StJulians\PaymentLinks\PaymentRequest;
 use StJulians\PaymentLinks\PaymentRequestService;
 use StJulians\PaymentLinks\Plugin;
 use StJulians\PaymentLinks\Provider\ProviderFactory;
+use StJulians\PaymentLinks\Report;
 use StJulians\PaymentLinks\RequestType;
 use StJulians\PaymentLinks\ServiceException;
 use WP_Error;
@@ -51,6 +52,12 @@ final class RequestsController
         register_rest_route(self::NS, '/requests', [
             ['methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'list']],
             ['methods' => 'POST', 'permission_callback' => $manage, 'callback' => [$this, 'create']],
+        ]);
+        register_rest_route(self::NS, '/reports/summary', [
+            'methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'reportSummary'],
+        ]);
+        register_rest_route(self::NS, '/reports/export', [
+            'methods' => 'GET', 'permission_callback' => $view, 'callback' => [$this, 'reportExport'],
         ]);
         register_rest_route(self::NS, '/requests/preview', [
             'methods' => 'POST', 'permission_callback' => $manage, 'callback' => [$this, 'preview'],
@@ -111,6 +118,44 @@ final class RequestsController
             'page' => $page,
             'per_page' => $perPage,
         ]));
+    }
+
+    /** @return WP_REST_Response|WP_Error */
+    public function reportSummary(WP_REST_Request $request)
+    {
+        return $this->handle(function () use ($request) {
+            [$from, $to, $mode] = $this->reportParams($request);
+            return (new Report($this->service()->repository()))->summary($from, $to, $mode);
+        });
+    }
+
+    /**
+     * The CSV as JSON ({filename, csv}): the app saves it as a file. Every export is recorded in the
+     * audit log, since it carries the period's payments.
+     *
+     * @return WP_REST_Response|WP_Error
+     */
+    public function reportExport(WP_REST_Request $request)
+    {
+        return $this->handle(function () use ($request) {
+            [$from, $to, $mode] = $this->reportParams($request);
+            $rows = (new Report($this->service()->repository()))->transactions($from, $to, $mode);
+            $this->service()->repository()->addEvent(null, 'report_exported', get_current_user_id(), ['from' => $from, 'to' => $to, 'mode' => $mode, 'rows' => count($rows)]);
+            return ['filename' => Report::filename($from, $to, $mode), 'rows' => count($rows), 'csv' => Report::csv($rows, $mode)];
+        });
+    }
+
+    /** @return array{0: string, 1: string, 2: string} */
+    private function reportParams(WP_REST_Request $request): array
+    {
+        $mode = (string) ($request->get_param('mode') ?? '');
+        if ($mode === '') {
+            $mode = $this->service()->provider()?->mode() ?? 'live';
+        }
+        if (!Report::validMode($mode)) {
+            throw new ServiceException('invalid_mode', 'Choose live or test payments.', 400);
+        }
+        return [(string) $request->get_param('from'), (string) $request->get_param('to'), $mode];
     }
 
     /** @return WP_REST_Response|WP_Error */

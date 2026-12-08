@@ -81,6 +81,18 @@ new members also the entrance fee unless they were members before, and full memb
 membership beyond 12.5 miles (the postcode can be looked up at postcodes.io). Staff can still change the
 amount; the calculation is kept in the request's history only while the amount is unchanged.
 
+### Report and CSV export
+
+"Report" on the staff screen totals each payment type over a period (this month, last month, this or last
+year, or any dates): payments received, refunds, net, and what is still unpaid now. Payments count on the UK
+day they were paid, refunds on the day they were made (for refunds made in the Stripe Dashboard: the day the
+plugin found them). Live and test payments are never mixed; the report shows the configured mode by default.
+
+"Download CSV" gives one row per payment and refund (refunds negative) for the accounts: UTF-8 with BOM so
+Excel shows £ correctly, UK times, no member email addresses, and text cells that could run as a spreadsheet
+formula are prefixed with an apostrophe. Every export is recorded in the audit log. Payments of the wrong
+amount are not in the report (they are not marked paid); they reach staff as alerts.
+
 ### Emails
 
 All emails go out through `wp_mail`, so the site's mailer (e.g. WP Mail SMTP) must work. If it doesn't,
