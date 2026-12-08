@@ -25,19 +25,31 @@ describe('FeeCalculatorComponent', () => {
   it('adds the entrance fee for a new membership unless they were members before', () => {
     setUp('new_membership');
     c.adults = 2;
-    expect(c.breakdown()).toEqual(expect.objectContaining({name: 'full couple', annual: 1550, entrance: 400, total: 1950}));
+    expect(c.breakdown()).toEqual(expect.objectContaining({name: 'full couple', annual: 1850, entrance: 400, total: 2250}));
     c.pastMember = true;
-    expect(c.breakdown()?.total).toBe(1550);
+    expect(c.breakdown()?.total).toBe(1850);
   });
 
-  it('charges only the yearly price for a renewal, at the country rate when far away', () => {
+  it('charges the renewal price for a renewal, at the country rate when far away', () => {
     setUp('membership_renewal');
     c.adults = 1;
     c.children = 2;
     c.country = true;
-    expect(c.breakdown()).toEqual(expect.objectContaining({name: 'country family of 3', annual: 1310, annualOriginal: 1800, entrance: 0, total: 1310}));
+    expect(c.breakdown()).toEqual(expect.objectContaining({name: 'country family of 3', annual: 1395, annualOriginal: 1820, entrance: 0, total: 1395}));
     c.type = 'social';
     expect(c.breakdown()?.name).toBe('social family of 3');
+  });
+
+  it('charges the full yearly rate for a renewal paid after the expiry date', () => {
+    setUp('membership_renewal');
+    let result: FeeResult | undefined;
+    c.used.subscribe(r => result = r);
+    c.adults = 1;
+    expect(c.breakdown()?.total).toBe(795);
+    c.latePayment = true;
+    expect(c.breakdown()).toEqual(expect.objectContaining({annual: 925, entrance: 0, total: 925}));
+    c.use(c.breakdown()!);
+    expect(result).toEqual({amount: '925.00', basis: 'Full individual: £925.00 a year (renewed after expiry, full rate)'});
   });
 
   it('refuses households the calculator does not offer', () => {
@@ -56,7 +68,7 @@ describe('FeeCalculatorComponent', () => {
     c.used.subscribe(r => result = r);
     c.adults = 1;
     c.use(c.breakdown()!);
-    expect(result).toEqual({amount: '975.00', basis: 'Full individual: £775.00 a year + £200.00 entrance fee'});
+    expect(result).toEqual({amount: '1125.00', basis: 'Full individual: £925.00 a year + £200.00 entrance fee'});
   });
 
   it('looks the postcode up and sets the country rate from the distance', () => {

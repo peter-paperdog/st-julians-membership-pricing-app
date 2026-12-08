@@ -3,7 +3,7 @@ import {HttpClient} from '@angular/common/http';
 import {FormsModule} from '@angular/forms';
 import {
   COUNTRY_DISTANCE_MILES, MAX_CHILDREN, MAX_GROWN_UPS, UK_POSTCODE, calculateCosts, effectiveMembershipType, membershipName,
-  milesFromClub,
+  milesFromClub, renewalCost,
 } from '../../../../src/app/pricing/membership-pricing';
 import {pounds} from './format';
 
@@ -24,8 +24,9 @@ interface Breakdown {
 
 /**
  * Works out a membership fee with the same prices as the public calculator (src/app/pricing), so staff
- * don't have to look them up. Renewals pay the yearly price; new members also pay the entrance fee
- * unless they were members before.
+ * don't have to look them up. A renewal paid in full before the membership expires gets the renewal
+ * price; one paid after it pays the full yearly rate. New members also pay the entrance fee unless they
+ * were members before.
  */
 @Component({
   selector: 'stj-fee-calculator',
@@ -74,6 +75,10 @@ interface Breakdown {
         <div class="stj-option">
           <label><input type="checkbox" name="fee_past" [(ngModel)]="pastMember"> Past member: no entrance fee</label>
         </div>
+      } @else {
+        <div class="stj-option">
+          <label><input type="checkbox" name="fee_late" [(ngModel)]="latePayment"> Paying after the membership expiry date: full yearly rate</label>
+        </div>
       }
 
       @if (breakdown(); as b) {
@@ -118,6 +123,7 @@ export class FeeCalculatorComponent {
   children = 0;
   country = false;
   pastMember = false;
+  latePayment = false;
   postcode = '';
   readonly looking = signal(false);
   readonly distanceNote = signal<string | null>(null);
@@ -141,21 +147,29 @@ export class FeeCalculatorComponent {
     // The shared rule turns full into country beyond the limit; any distance over it will do.
     const type = effectiveMembershipType(this.type, this.type === 'full' && this.country ? COUNTRY_DISTANCE_MILES + 1 : 0);
     const costs = calculateCosts(type, household, !this.isNew || this.pastMember);
-    if (!costs.annual_cost) {
+    const renewal = !this.isNew && !this.latePayment;
+    const annual = renewal ? renewalCost(type, household) : costs.annual_cost;
+    if (!annual) {
       return null;
+    }
+    let annualOriginal = costs.annual_cost_original ?? 0;
+    if (renewal && type === 'country') {
+      annualOriginal = renewalCost('full', household);
     }
     return {
       name: membershipName(type, household),
-      annual: costs.annual_cost,
-      annualOriginal: costs.annual_cost_original ?? 0,
+      annual,
+      annualOriginal,
       entrance: costs.entrance_fee,
-      total: costs.annual_cost + costs.entrance_fee,
+      total: annual + costs.entrance_fee,
     };
   }
 
   use(b: Breakdown): void {
     let basis = `${this.capitalise(b.name)}: ${pounds(b.annual * 100)} a year`;
-    if (this.isNew) {
+    if (!this.isNew) {
+      basis += this.latePayment ? ' (renewed after expiry, full rate)' : ' (renewal price)';
+    } else {
       basis += b.entrance ? ` + ${pounds(b.entrance * 100)} entrance fee` : ' (past member, no entrance fee)';
     }
     this.used.emit({amount: b.total.toFixed(2), basis});

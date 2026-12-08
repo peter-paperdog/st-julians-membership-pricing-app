@@ -8,6 +8,7 @@ import {nannyRequiredIfChildrenNotZero} from "../../validators/nannyRequiredIfCh
 import {ukPostcodeValidator} from "../../validators/ukPostcodeValidator";
 import {AppConfig} from "../../app-config";
 import {Membership} from "../../models/membership";
+import {COUNTRY_DISTANCE_MILES} from "../../pricing/membership-pricing";
 import {ActivatedRoute, Router} from "@angular/router";
 import {TitleService} from "../../services/title.service";
 @Component({
@@ -22,6 +23,8 @@ export class PrecalculationComponent {
   membership: Membership | undefined;
   membershipForm: FormGroup;
   childrenCounts = [0, 1, 2, 3, 4]; // Array to store the number of children options
+  readonly countryMiles = COUNTRY_DISTANCE_MILES;
+  readonly applicationFormPdf = AppConfig.applicationFormPdf;
 
   constructor(private route: ActivatedRoute, private titleService: TitleService, private postcodeSrv: PostcodeService, private distanceService: DistanceService, private MembershipSrv: MembershipService, private router: Router) {
     this.membershipForm = new FormGroup({

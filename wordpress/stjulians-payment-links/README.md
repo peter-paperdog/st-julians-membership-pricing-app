@@ -92,9 +92,10 @@ paid after cancellation, failed emails).
 ### Membership fees
 
 For new memberships and renewals the form has a "Work out the fee" panel. It uses the same prices as the public
-calculator (`src/app/pricing/membership-pricing.ts` in the Angular workspace): renewals pay the yearly price,
-new members also the entrance fee unless they were members before, and full membership becomes country
-membership beyond 12.5 miles (the postcode can be looked up at postcodes.io). Staff can still change the
+calculator (`src/app/pricing/membership-pricing.ts` in the Angular workspace): renewals paid before the
+membership expires pay the renewal price and later ones the full yearly price, new members also pay the entrance
+fee unless they were members before, and full membership becomes country membership beyond 10 miles (the
+postcode can be looked up at postcodes.io). Staff can still change the
 amount; the calculation is kept in the request's history only while the amount is unchanged.
 
 ### Report and CSV export

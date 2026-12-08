@@ -90,12 +90,12 @@
       <input matInput maxlength="8" formControlName="postcode" placeholder="Enter your postcode" id="postcode"
         autocomplete="postal-code" autocapitalize="characters" spellcheck="false">
       @if (!membershipForm.get('distance')?.value) {
-        <mat-hint align="start">If you live further than 12.5 miles in
+        <mat-hint align="start">If you live further than {{ countryMiles }} miles in
           a direct line from St Julians,
           you are eligible for a discount.
         </mat-hint>
       }
-      @if (membershipForm.get('distance')?.value>12.5) {
+      @if (membershipForm.get('distance')?.value > countryMiles) {
         <mat-hint align="start">Your address
           is {{ membershipForm.get('distance')?.value }} miles from St Julians.
           A
@@ -166,7 +166,7 @@
 
   <div class="button-container">
     <button mat-raised-button type="submit" color="primary">Start application</button>
-    <div>or <a href="https://www.stjulians.co.uk/wp-content/uploads/2024/01/Application-Form-2024.pdf"
+    <div>or <a [href]="applicationFormPdf"
     target="_blank">download application form</a></div>
   </div>
 </form>

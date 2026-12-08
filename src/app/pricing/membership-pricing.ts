@@ -3,7 +3,9 @@
  * dependencies: the public calculator (Membership model) and the staff app's fee calculator both use it,
  * so a price change here reaches both.
  *
- * Amounts are whole pounds, as published.
+ * Amounts are whole pounds, as published for 2026: the Application Form 2026 (new members), and the
+ * club's "Membership Renewal Fees 2026" and "Country Membership Fees 2026" pages (renewals, valid until
+ * 31 January 2027, for payment in full before the membership expires).
  */
 
 export type MembershipType = 'full' | 'social' | 'country';
@@ -12,33 +14,38 @@ export type MembershipCategory = 'individual' | 'couple' | 'family';
 /** The club's location; distances are measured from here. */
 export const CLUB_COORDINATES = {latitude: 51.251452, longitude: 0.182492};
 
-/** Full members living further than this get the country rate instead. */
-export const COUNTRY_DISTANCE_MILES = 12.5;
+/** Full members whose primary address is further than this (in a direct line) pay the country rate. */
+export const COUNTRY_DISTANCE_MILES = 10;
 
 /** Household limits, as offered by the calculator. */
 export const MAX_GROWN_UPS = 2;
 export const MAX_CHILDREN = 4;
 
+interface PriceTable {
+  /** An individual; a couple pays two of these (an adult with a child pays two adult prices). */
+  individual: {adult: number; senior: number};
+  /** By the number of people in the family. */
+  family: Record<number, number>;
+}
+
 export const PRICES = {
+  /** Paid once by new members. Seniors (65+) pay none; families pay one fee. */
   entrance_fee: {
-    individual: 200,
-    couple: 400,
+    per_person: 200,
     family: 500,
   },
-  memberships: {
-    full: {
-      individual: {adult: 775, senior: 480},
-      family: {3: 1800, 4: 2050, 5: 2200, 6: 2350} as Record<number, number>,
-    },
-    country: {
-      individual: {adult: 575, senior: 410},
-      family: {3: 1310, 4: 1470, 5: 1630, 6: 1790} as Record<number, number>,
-    },
-    social: {
-      individual: {adult: 250, senior: 200},
-      family: {3: 600, 4: 700, 5: 750, 6: 800} as Record<number, number>,
-    },
-  },
+  /** The annual subscription for new members. */
+  join: {
+    full: {individual: {adult: 925, senior: 550}, family: {3: 2100, 4: 2350, 5: 2475, 6: 2575}},
+    country: {individual: {adult: 800, senior: 480}, family: {3: 1790, 4: 1980, 5: 2080, 6: 2180}},
+    social: {individual: {adult: 350, senior: 250}, family: {3: 850, 4: 1000, 5: 1075, 6: 1175}},
+  } as Record<MembershipType, PriceTable>,
+  /** The discounted subscription for existing members who renew in full before their membership expires. */
+  renewal: {
+    full: {individual: {adult: 795, senior: 490}, family: {3: 1820, 4: 2050, 5: 2165, 6: 2265}},
+    country: {individual: {adult: 615, senior: 420}, family: {3: 1395, 4: 1560, 5: 1660, 6: 1760}},
+    social: {individual: {adult: 275, senior: 215}, family: {3: 675, 4: 800, 5: 850, 6: 900}},
+  } as Record<MembershipType, PriceTable>,
 };
 
 export interface Household {
@@ -84,61 +91,56 @@ export function membershipName(type: string, h: Household): string {
   return category === 'family' ? `${name} of ${h.adults + h.seniors + h.children}` : name;
 }
 
+/** The annual subscription from a price table, or 0 for a household the club does not offer. */
+function subscription(table: PriceTable | undefined, h: Household): number {
+  if (!table) {
+    return 0;
+  }
+  switch (membershipCategory(h)) {
+    case 'individual':
+    case 'couple':
+      return (h.adults + h.children) * table.individual.adult + h.seniors * table.individual.senior;
+    case 'family':
+      return table.family[h.adults + h.seniors + h.children] ?? 0;
+    default:
+      return 0;
+  }
+}
+
+/** The entrance fee a new member pays: none for past members or for seniors, one fee for a family. */
+export function entranceFee(h: Household, pastMember: boolean): number {
+  const category = membershipCategory(h);
+  if (pastMember || !category) {
+    return 0;
+  }
+  return category === 'family' ? PRICES.entrance_fee.family : (h.adults + h.children) * PRICES.entrance_fee.per_person;
+}
+
 /**
- * The yearly price and the entrance fee (waived for past members). For country memberships it also gives
- * the full-membership price as *_original, shown as the price before the discount.
+ * What a new member pays: the yearly price and the entrance fee (waived for past members). For country
+ * memberships it also gives the full-membership price as *_original, shown as the price before the discount.
  *
  * @param type The effective type (see effectiveMembershipType).
  */
 export function calculateCosts(type: string, h: Household, pastMember: boolean): Costs {
-  const category = membershipCategory(h);
-  const costs: Costs = {entrance_fee: 0, monthly_cost: 0, annual_cost: 0, monthly_cost_original: 0, annual_cost_original: 0};
-
-  if (!pastMember && category) {
-    costs.entrance_fee = PRICES.entrance_fee[category];
-  }
-
-  const memberships = PRICES.memberships;
-  const prices = memberships[type as MembershipType];
-  const full = memberships.full;
-  if (!prices) {
+  const costs: Costs = {entrance_fee: entranceFee(h, pastMember), monthly_cost: 0, annual_cost: 0, monthly_cost_original: 0, annual_cost_original: 0};
+  if (!PRICES.join[type as MembershipType]) {
     return costs;
   }
-
-  switch (category) {
-    case 'individual':
-      if (h.adults) {
-        costs.annual_cost = prices.individual.adult;
-      } else if (h.seniors) {
-        costs.annual_cost = prices.individual.senior;
-      }
-      if (type === 'country') {
-        if (h.adults) {
-          costs.annual_cost_original = full.individual.adult;
-        } else if (h.seniors) {
-          costs.annual_cost_original = full.individual.senior;
-        }
-      }
-      break;
-    case 'couple':
-      costs.annual_cost = (h.adults + h.children) * prices.individual.adult + h.seniors * prices.individual.senior;
-      if (type === 'country') {
-        costs.annual_cost_original = (h.adults + h.children) * full.individual.adult + h.seniors * full.individual.senior;
-      }
-      break;
-    case 'family':
-      costs.annual_cost = prices.family[h.adults + h.seniors + h.children];
-      if (type === 'country') {
-        costs.annual_cost_original = full.family[h.adults + h.seniors + h.children];
-      }
-      break;
+  costs.annual_cost = subscription(PRICES.join[type as MembershipType], h);
+  if (type === 'country') {
+    costs.annual_cost_original = subscription(PRICES.join.full, h);
   }
-
   costs.monthly_cost = costs.annual_cost / 12;
   if ((costs.annual_cost_original ?? 0) > 0) {
     costs.monthly_cost_original = (costs.annual_cost_original as number) / 12;
   }
   return costs;
+}
+
+/** The discounted renewal subscription for an existing member paying in full before expiry (no entrance fee). */
+export function renewalCost(type: string, h: Household): number {
+  return subscription(PRICES.renewal[type as MembershipType], h);
 }
 
 /** Great-circle distance in miles. */

@@ -50,7 +50,7 @@ describe('PrecalculationComponent', () => {
     fillInIndividual(CLUB_COORDINATES.latitude, CLUB_COORDINATES.longitude);
     expect(component.membershipForm.get('postcode')!.value).toBe('TN15 6AA');
     expect(component.membershipForm.get('distance')!.value).toBe(0);
-    expect(component.costs).toEqual(expect.objectContaining({annual_cost: 775, entrance_fee: 200}));
+    expect(component.costs).toEqual(expect.objectContaining({annual_cost: 925, entrance_fee: 200}));
   });
 
   it('takes a postcode typed with its space, tidies it and looks it up without the space', () => {
@@ -72,10 +72,10 @@ describe('PrecalculationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Postcode is required.');
   });
 
-  it('gives the country rate beyond 12.5 miles', () => {
+  it('gives the country rate beyond 10 miles', () => {
     fillInIndividual(51.5074, -0.1278); // central London, about 20 miles away
-    expect(component.membershipForm.get('distance')!.value).toBeGreaterThan(12.5);
-    expect(component.costs).toEqual(expect.objectContaining({annual_cost: 575, annual_cost_original: 775}));
+    expect(component.membershipForm.get('distance')!.value).toBeGreaterThan(10);
+    expect(component.costs).toEqual(expect.objectContaining({annual_cost: 800, annual_cost_original: 925}));
   });
 
   it('passes the answers to the application form', () => {
