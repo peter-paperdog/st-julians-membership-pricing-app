@@ -63,9 +63,15 @@ form {
       padding-left: 0;
     }
 
-    mat-hint {
+    mat-hint,
+    mat-error {
       margin-left: -10px;
       margin-top: 16px;
+    }
+
+    mat-error {
+      font-size: 14px;
+      color: #ffd7d1;
     }
 
     button {

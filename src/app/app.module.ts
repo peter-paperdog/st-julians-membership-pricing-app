@@ -5,7 +5,7 @@ import {AppRoutingModule} from './app-routing.module';
 import {AppComponent} from './app.component';
 import {provideAnimationsAsync} from '@angular/platform-browser/animations/async';
 import {MatCard} from "@angular/material/card";
-import {MatFormField, MatHint, MatLabel} from "@angular/material/form-field";
+import {MatError, MatFormField, MatHint, MatLabel} from "@angular/material/form-field";
 import {MatRadioButton, MatRadioGroup} from "@angular/material/radio";
 import {MatOption} from "@angular/material/autocomplete";
 import {MatSelect} from "@angular/material/select";
@@ -37,6 +37,7 @@ import {ApplicationFormComponent} from "./components/application-form/applicatio
     MatButton,
     MatInput,
     MatHint,
+    MatError,
     ReactiveFormsModule
   ],
   providers: [

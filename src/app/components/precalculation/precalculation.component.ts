@@ -70,13 +70,17 @@ export class PrecalculationComponent {
     });
 
     this.membershipForm.get('postcode')?.valueChanges.subscribe((postcode) => {
-      if (postcode) {
-        const uppercasePostcode = postcode.toUpperCase();
-        this.membershipForm.get('postcode')?.setValue(uppercasePostcode, {emitEvent: false});
+      if (!postcode) {
+        return;
+      }
+      // Capitals and single spaces as people type; "tn15  6aa" shows as "TN15 6AA".
+      const tidy = postcode.toUpperCase().replace(/\s+/g, ' ').trimStart();
+      if (tidy !== postcode) {
+        this.membershipForm.get('postcode')?.setValue(tidy, {emitEvent: false});
       }
 
       if (this.membershipForm.get('postcode')?.valid) {
-        this.handleValidPostcode(postcode.toUpperCase());
+        this.handleValidPostcode(tidy.replace(/\s/g, ''));
       }
     })
     /*

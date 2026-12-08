@@ -87,7 +87,8 @@
 
   <div class="form-group">
     <mat-form-field>
-      <input matInput maxlength="7" formControlName="postcode" placeholder="Enter your postcode" id="postcode">
+      <input matInput maxlength="8" formControlName="postcode" placeholder="Enter your postcode" id="postcode"
+        autocomplete="postal-code" autocapitalize="characters" spellcheck="false">
       @if (!membershipForm.get('distance')?.value) {
         <mat-hint align="start">If you live further than 12.5 miles in
           a direct line from St Julians,
@@ -101,13 +102,11 @@
           discount has been applied below.
         </mat-hint>
       }
-      @if (membershipForm.get('postcode')?.invalid && (membershipForm.get('postcode')?.dirty || membershipForm.get('postcode')?.touched)) {
-        <div
-          >
-          @if (membershipForm.get('postcode')?.errors?.['required']) {
-            <div>Postcode is required.</div>
-          }
-        </div>
+      @if (membershipForm.get('postcode')?.errors?.['required']) {
+        <mat-error>Postcode is required.</mat-error>
+      }
+      @if (membershipForm.get('postcode')?.errors?.['invalidPostcode']) {
+        <mat-error>Enter a full UK postcode, for example TN15 6AA.</mat-error>
       }
     </mat-form-field>
   </div>
