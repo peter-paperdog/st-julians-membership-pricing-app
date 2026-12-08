@@ -4,8 +4,21 @@
     {
       "name": "local-wp",
       "runtimeExecutable": "php",
-      "runtimeArgs": ["-S", "localhost:8091", "-t", "wordpress/local-wp"],
+      "runtimeArgs": [
+        "-S",
+        "localhost:8091",
+        "-t",
+        "wordpress/local-wp"
+      ],
       "port": 8091
+    },
+    {
+      "name": "pricing-app",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "start"
+      ],
+      "port": 4200
     }
   ]
 }

@@ -29,7 +29,7 @@ export class Membership {
   private _nanny: boolean | undefined;
   private _past_member: boolean;
 
-  constructor(postcode: string, distance: number, membership_type: string, adults: number, seniors: number, children: number, past_member: boolean) {
+  constructor(postcode: string, distance: number | undefined, membership_type: string, adults: number, seniors: number, children: number, past_member: boolean) {
     this.postcode = postcode;
     this.adults = adults;
     this.seniors = seniors;
@@ -49,7 +49,7 @@ export class Membership {
     this.category = membershipCategory(this.household);
   }
 
-  private initMembershipType(membership_type: string, distance: number) {
+  private initMembershipType(membership_type: string, distance: number | undefined) {
     this.distance = distance;
     this.membership_type = effectiveMembershipType(membership_type, distance);
   }
