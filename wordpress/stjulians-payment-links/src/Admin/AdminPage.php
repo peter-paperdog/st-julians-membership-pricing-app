@@ -35,13 +35,10 @@ final class AdminPage
                 remove_menu_page('index.php');
             }
         });
-        // "WordPress x.y is available! Please notify the site administrator": not for payments-only staff.
-        add_action('admin_head', static function (): void {
-            if (Plugin::isPaymentsOnly(wp_get_current_user())) {
-                remove_action('admin_notices', 'update_nag', 3);
-                remove_action('network_admin_notices', 'update_nag', 3);
-            }
-        });
+        // Other plugins' and WordPress's notices ("WordPress x.y is available", licence warnings) are for
+        // the site's administrators: payments-only staff can do nothing about them. admin_head runs just
+        // before the notices are printed, after every plugin has added its own.
+        add_action('admin_head', [self::class, 'hideNoticesFromPaymentStaff']);
         // The WordPress dashboard means nothing to payments-only staff: send them to Payment links.
         add_action('load-index.php', static function (): void {
             if (Plugin::isPaymentsOnly(wp_get_current_user())) {
@@ -54,6 +51,15 @@ final class AdminPage
     public static function appDir(): string
     {
         return plugin_dir_path(PLUGIN_FILE) . 'admin-app/browser/';
+    }
+
+    public static function hideNoticesFromPaymentStaff(): void
+    {
+        if (Plugin::isPaymentsOnly(wp_get_current_user())) {
+            foreach (['admin_notices', 'all_admin_notices', 'user_admin_notices', 'network_admin_notices'] as $hook) {
+                remove_all_actions($hook);
+            }
+        }
     }
 
     public static function appUrl(): string

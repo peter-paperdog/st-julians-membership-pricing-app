@@ -2,6 +2,7 @@
 
 namespace StJulians\PaymentLinks\Tests;
 
+use StJulians\PaymentLinks\Admin\AdminPage;
 use StJulians\PaymentLinks\PaymentRequest;
 use StJulians\PaymentLinks\Plugin;
 use StJulians\PaymentLinks\PublicPage\PayPage;
@@ -31,6 +32,21 @@ final class PayPageAndBootTest extends TestCase
         $editor = self::user('test-editor', 'editor', true);
         $this->assertStringContainsString('page=stj-payment-links', apply_filters('login_redirect', admin_url(), '', get_userdata($id)));
         $this->assertSame(admin_url(), apply_filters('login_redirect', admin_url(), '', get_userdata($editor)));
+    }
+
+    public function testPaymentStaffDoNotSeeOtherPluginsNotices(): void
+    {
+        Plugin::activate();
+        $notice = static function (): void {
+            echo 'Licence warning';
+        };
+        foreach (['test-payment-staff' => [Plugin::STAFF_ROLE, false], 'test-editor' => ['editor', true]] as $login => [$role, $sees]) {
+            wp_set_current_user(self::user($login, $role, true));
+            add_action('admin_notices', $notice);
+            AdminPage::hideNoticesFromPaymentStaff();
+            $this->assertSame($sees, has_action('admin_notices', $notice) !== false, $login);
+            remove_all_actions('admin_notices');
+        }
     }
 
     public function testActiveTestModeRequestShowsPayButtonAndTestBanner(): void
