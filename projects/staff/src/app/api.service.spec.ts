@@ -44,7 +44,7 @@ describe('ApiService', () => {
   });
 
   it('sends the idempotency key and the requests to replace on create', () => {
-    api.create({request_type: 'booking_deposit', member_reference: 'BK/1', amount: '250', email: '', secretary_approved: false, expires_in_days: 14, reminder: false}, 'key-1', [4]).subscribe();
+    api.create({request_type: 'booking_deposit', member_name: 'Jane Member', member_reference: 'BK/1', amount: '250', email: '', secretary_approved: false, expires_in_days: 14, reminder: false}, 'key-1', [4]).subscribe();
     const req = http.expectOne('/wp-json/stj-payment-links/v1/requests');
     expect(req.request.body.idempotency_key).toBe('key-1');
     expect(req.request.body.replace_request_ids).toEqual([4]);
@@ -53,7 +53,7 @@ describe('ApiService', () => {
 
   it('turns a WP_Error response into an ApiError with field errors', () => {
     let error: ApiError | undefined;
-    api.preview({request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14, reminder: false}).subscribe({error: e => error = e});
+    api.preview({request_type: '', member_name: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14, reminder: false}).subscribe({error: e => error = e});
     http.expectOne(r => r.url.endsWith('/requests/preview')).flush(
       {code: 'invalid_request', message: 'Please correct the highlighted fields.', data: {status: 422, fields: {amount: 'Enter an amount'}}},
       {status: 422, statusText: 'Unprocessable'});

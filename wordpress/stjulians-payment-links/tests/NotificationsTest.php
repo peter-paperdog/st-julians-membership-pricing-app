@@ -28,7 +28,8 @@ final class NotificationsTest extends TestCase
         $staff = $this->mailsAbout('[Payment links] Paid:');
         $this->assertCount(1, $staff);
         $this->assertSame(['test-staff@example.test'], (array) $staff[0]['to']);
-        $this->assertStringContainsString('M-1042', $staff[0]['subject']);
+        $this->assertStringContainsString('Jane Member', $staff[0]['subject']);
+        $this->assertStringContainsString('Membership number', $staff[0]['message']);
         $this->assertStringContainsString('page=stj-payment-links#/request/' . $r->id, $staff[0]['message']);
         $this->assertStringContainsString('Test – no real money', $staff[0]['message']);
         $this->assertStringNotContainsString('member@example.test', $staff[0]['message'], 'staff emails leave out the member address');
@@ -220,7 +221,7 @@ final class NotificationsTest extends TestCase
     {
         $r = $this->service->create(self::form(), $this->staff);
         foreach ([EmailTemplate::build($r), EmailTemplate::reminder($r)] as $mail) {
-            $this->assertStringContainsString('Dear Member,', $mail['text']);
+            $this->assertStringContainsString('Dear Jane Member,', $mail['text']);
             $this->assertStringContainsString('Pay securely: ', $mail['text']);
             $this->assertStringContainsString('<strong>£925.00</strong>', $mail['html']);
             $this->assertStringContainsString('St Julians Club', $mail['html']);

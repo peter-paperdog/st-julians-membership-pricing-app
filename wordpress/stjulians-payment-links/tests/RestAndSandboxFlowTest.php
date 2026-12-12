@@ -54,8 +54,8 @@ final class RestAndSandboxFlowTest extends TestCase
         $this->assertSame('sandbox', $config['provider']['id']);
         $this->assertSame('test', $config['provider']['mode']);
 
-        $fee = $this->createVia(['request_type' => 'new_membership', 'member_reference' => 'NEW-2026-031', 'amount' => '1,125.00', 'email' => '', 'secretary_approved' => true]);
-        $deposit = $this->createVia(['request_type' => 'booking_deposit', 'member_reference' => 'BK/2026/118', 'amount' => '250', 'email' => 'member@example.test', 'secretary_approved' => false]);
+        $fee = $this->createVia(['request_type' => 'new_membership', 'member_name' => 'New Member', 'member_reference' => 'NEW-2026-031', 'amount' => '1,125.00', 'email' => '', 'secretary_approved' => true]);
+        $deposit = $this->createVia(['request_type' => 'booking_deposit', 'member_name' => 'Jane Member', 'member_reference' => 'BK/2026/118', 'amount' => '250', 'email' => 'member@example.test', 'secretary_approved' => false]);
 
         foreach ([[$fee, 112500, '£1,125.00'], [$deposit, 25000, '£250.00']] as [$data, $pence, $formatted]) {
             $this->assertSame('active', $data['status']);
@@ -85,7 +85,7 @@ final class RestAndSandboxFlowTest extends TestCase
 
     public function testPaidLinkCannotBePaidAgainOrReplacedByANewActiveLink(): void
     {
-        $data = $this->createVia(['request_type' => 'membership_renewal', 'member_reference' => 'M-1042', 'amount' => '925', 'email' => '', 'secretary_approved' => false]);
+        $data = $this->createVia(['request_type' => 'membership_renewal', 'member_name' => 'Jane Member', 'member_reference' => 'M-1042', 'amount' => '925', 'email' => '', 'secretary_approved' => false]);
         $request = Plugin::service()->repository()->find($data['id']);
 
         $payment = SandboxProvider::pay($request->provider_link_id);
@@ -112,7 +112,7 @@ final class RestAndSandboxFlowTest extends TestCase
     public function testDoubleClickedCreateReturnsOneRequest(): void
     {
         wp_set_current_user($this->staff);
-        $form = ['request_type' => 'booking_deposit', 'member_reference' => 'BK-9', 'amount' => '100', 'email' => '', 'secretary_approved' => false];
+        $form = ['request_type' => 'booking_deposit', 'member_name' => 'Jane Member', 'member_reference' => 'BK-9', 'amount' => '100', 'email' => '', 'secretary_approved' => false];
         $key = $this->rest('POST', '/requests/preview', $form)->get_data()['idempotency_key'];
         $a = $this->rest('POST', '/requests', $form + ['idempotency_key' => $key])->get_data();
         $b = $this->rest('POST', '/requests', $form + ['idempotency_key' => $key])->get_data();
@@ -123,7 +123,7 @@ final class RestAndSandboxFlowTest extends TestCase
 
     public function testCancelledLinkNoLongerForwardsToCheckout(): void
     {
-        $data = $this->createVia(['request_type' => 'booking_deposit', 'member_reference' => 'BK-10', 'amount' => '100', 'email' => '', 'secretary_approved' => false]);
+        $data = $this->createVia(['request_type' => 'booking_deposit', 'member_name' => 'Jane Member', 'member_reference' => 'BK-10', 'amount' => '100', 'email' => '', 'secretary_approved' => false]);
         $res = $this->rest('POST', '/requests/' . $data['id'] . '/cancel');
         $this->assertSame('cancelled', $res->get_data()['status']);
         $this->assertNull($res->get_data()['payment_url']);

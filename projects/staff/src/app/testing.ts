@@ -32,8 +32,8 @@ export const CONFIG: StaffConfig = {
 export function request(overrides: Partial<PaymentRequest> = {}): PaymentRequest {
   return {
     id: 1, public_id: 'STJ-261208-ABCDE', request_type: 'booking_deposit', request_type_label: 'Booking deposit',
-    reference_label: 'Booking reference', member_reference: 'BK/1', amount_pence: 25000, amount_formatted: '£250.00',
-    currency: 'GBP', email: null, status: 'active', unconfirmed: false, provider: 'stripe', provider_mode: 'test',
+    reference_label: 'Booking reference', member_reference: 'BK/1', member_name: 'Jane Member', display_name: 'Jane Member',
+    amount_pence: 25000, amount_formatted: '£250.00', currency: 'GBP', email: null, status: 'active', unconfirmed: false, provider: 'stripe', provider_mode: 'test',
     payment_url: 'https://example.test/?stj_pay=x', provider_url: 'https://buy.stripe.com/test_x', provider_link_id: 'plink_1',
     provider_payment_ref: null, secretary_approved: false, replaces_id: null, created_by: 'Staff',
     created_at: '2026-12-08T16:28:46+00:00', paid_at: null, cancelled_at: null, last_error: null,
@@ -47,7 +47,7 @@ export function preview(overrides: Partial<Preview> = {}): Preview {
   return {
     request: {
       request_type: 'booking_deposit', request_type_label: 'Booking deposit', reference_label: 'Booking reference',
-      member_reference: 'BK/1', amount_pence: 25000, amount_formatted: '£250.00', currency: 'GBP', email: null, secretary_approved: false,
+      member_name: 'Jane Member', member_reference: 'BK/1', amount_pence: 25000, amount_formatted: '£250.00', currency: 'GBP', email: null, secretary_approved: false,
       expires_in_days: 14, expires_at: '2026-12-22T16:28:46+00:00', reminder: false, remind_at: null, fee_basis: null,
     },
     open_requests: [], recently_paid: [], idempotency_key: '0f4a1c9e-1111-4222-8333-944455556666',

@@ -72,14 +72,14 @@ final class ReportTest extends TestCase
         $this->assertStringStartsWith("\xEF\xBB\xBF" . 'Date,Time,Type,"Payment request"', $csv);
         $lines = explode("\r\n", trim(substr($csv, 3)));
         $this->assertCount(3, $lines);
-        $this->assertStringStartsWith('2026-07-01,09:05,Payment,' . $r->public_id . ',"Membership renewal",M-1,925.00,GBP,"Part refunded",', $lines[1]);
+        $this->assertStringStartsWith('2026-07-01,09:05,Payment,' . $r->public_id . ',"Membership renewal","Jane Member",M-1,925.00,GBP,"Part refunded",', $lines[1]);
         $this->assertStringContainsString(',-25.00,GBP,Refunded,', $lines[2]);
         $this->assertStringContainsString('"Other: =HYPERLINK(""http://evil.test"",""x"")"', $lines[2], 'quoted, and not at the start of the cell');
 
         $evil = ['at' => '2026-07-01 08:00:00', 'kind' => 'Refund', 'public_id' => 'X', 'type' => 'T', 'reference' => '+1', 'amount_pence' => -100,
             'currency' => 'GBP', 'status' => 'Refunded', 'provider_ref' => '@x', 'staff' => '=cmd|calc', 'note' => "-2\nline"];
         $line = explode("\r\n", Report::csv([$evil], 'live'))[1];
-        $this->assertSame("2026-07-01,09:00,Refund,X,T,'+1,-1.00,GBP,Refunded,'@x,Live,'=cmd|calc,\"'-2 line\"", $line, 'text cells cannot start a formula; amounts stay numbers');
+        $this->assertSame("2026-07-01,09:00,Refund,X,T,,'+1,-1.00,GBP,Refunded,'@x,Live,'=cmd|calc,\"'-2 line\"", $line, 'text cells cannot start a formula; amounts stay numbers');
         $this->assertStringNotContainsString('member@example.test', $csv);
         $this->assertSame('stjulians-payments-2026-07-01-to-2026-07-31-TEST.csv', Report::filename('2026-07-01', '2026-07-31', 'test'));
     }

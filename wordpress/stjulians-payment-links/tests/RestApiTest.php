@@ -64,7 +64,7 @@ final class RestApiTest extends TestCase
         $this->assertSame(422, $res->get_status());
         $data = $res->get_data();
         $this->assertSame('invalid_request', $data['code']);
-        $this->assertEqualsCanonicalizing(['member_reference', 'amount', 'secretary_approved'], array_keys($data['data']['fields']));
+        $this->assertEqualsCanonicalizing(['member_name', 'amount', 'secretary_approved'], array_keys($data['data']['fields']));
     }
 
     public function testOpenRequestConflictReturnsTheOpenRequests(): void

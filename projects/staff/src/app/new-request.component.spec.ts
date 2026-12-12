@@ -1,7 +1,7 @@
 import {ComponentFixture, TestBed} from '@angular/core/testing';
 import {provideHttpClient, withXhr} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
-import {NewRequestComponent} from './new-request.component';
+import {Created, NewRequestComponent} from './new-request.component';
 import {CONFIG, installBootConfig, preview, request} from './testing';
 
 describe('NewRequestComponent', () => {
@@ -25,7 +25,7 @@ describe('NewRequestComponent', () => {
   afterEach(() => http.verify());
 
   function fill(type = 'booking_deposit'): void {
-    component.form = {request_type: type, member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true, expires_in_days: 30, reminder: false};
+    component.form = {request_type: type, member_name: 'Jane Member', member_reference: 'BK/1', amount: '250', email: '', secretary_approved: true, expires_in_days: 30, reminder: false};
   }
 
   function createButton(): HTMLButtonElement {
@@ -64,14 +64,76 @@ describe('NewRequestComponent', () => {
     fixture.detectChanges();
     expect(createButton().disabled).toBe(false);
 
-    let created: number | undefined;
-    component.created.subscribe(id => created = id);
+    let created: Created | undefined;
+    component.created.subscribe(c => created = c);
     createButton().click();
     const req = http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST');
     expect(req.request.body.replace_request_ids).toEqual([4]);
     expect(req.request.body.idempotency_key).toBe(preview().idempotency_key);
     req.flush({...request({id: 9}), events: []});
-    expect(created).toBe(9);
+    expect(created).toEqual({id: 9, emailed: null});
+  });
+
+  it('emails the link straight after creating it, unless staff untick that', () => {
+    fill();
+    component.form.email = 'member@example.test';
+    component.review();
+    const p = preview();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush({...p, request: {...p.request, email: 'member@example.test'}});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Create and email the link');
+
+    let created: Created | undefined;
+    component.created.subscribe(c => created = c);
+    component.create(component.preview()!);
+    http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST').flush({...request({id: 9}), events: []});
+    http.expectOne(r => r.url.endsWith('/requests/9/send-email')).flush({...request({id: 9}), events: []});
+    expect(created).toEqual({id: 9, emailed: true});
+  });
+
+  it('still opens the new request when the email fails, saying so', () => {
+    fill();
+    component.review();
+    const p = preview();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush({...p, request: {...p.request, email: 'member@example.test'}});
+    let created: Created | undefined;
+    component.created.subscribe(c => created = c);
+    component.create(component.preview()!);
+    http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST').flush({...request({id: 9}), events: []});
+    http.expectOne(r => r.url.endsWith('/requests/9/send-email')).flush(
+      {code: 'email_failed', message: 'The email could not be sent.', data: {status: 502}}, {status: 502, statusText: 'Bad Gateway'});
+    expect(created).toEqual({id: 9, emailed: false});
+  });
+
+  it('does not email when staff untick it', () => {
+    fill();
+    component.review();
+    const p = preview();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush({...p, request: {...p.request, email: 'member@example.test'}});
+    component.sendNow = false;
+    let created: Created | undefined;
+    component.created.subscribe(c => created = c);
+    component.create(component.preview()!);
+    http.expectOne(r => r.url.endsWith('/requests') && r.method === 'POST').flush({...request({id: 9}), events: []});
+    expect(created).toEqual({id: 9, emailed: null});
+  });
+
+  it('clears a field\'s error as soon as that field is changed', () => {
+    fill();
+    component.review();
+    http.expectOne(r => r.url.endsWith('/requests/preview')).flush(
+      {code: 'invalid_request', message: 'Please correct the highlighted fields.',
+        data: {status: 422, fields: {amount: 'Enter an amount in pounds', member_name: 'Enter the name'}}},
+      {status: 422, statusText: 'Unprocessable'});
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Please correct the fields marked in red below.');
+
+    const amount = fixture.nativeElement.querySelector('input[name="amount"]') as HTMLInputElement;
+    amount.value = '250';
+    amount.dispatchEvent(new Event('input', {bubbles: true}));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Enter an amount in pounds');
+    expect(fixture.nativeElement.textContent).toContain('Enter the name');
   });
 
   it('needs a duplicate check when the reference was paid recently', () => {

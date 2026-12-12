@@ -14,6 +14,12 @@ final class Plugin
     public const RETENTION_HOOK = 'stj_paylinks_purge_emails';
     public const EXPIRY_HOOK = 'stj_paylinks_expire_links';
 
+    /**
+     * A WordPress role for club staff who only take payments: they see the Payment links screen and their
+     * profile, not the rest of wp-admin, and land on Payment links when they log in.
+     */
+    public const STAFF_ROLE = 'stj_payment_staff';
+
     private static ?PaymentRequestService $service = null;
 
     public static function activate(): void
@@ -25,6 +31,9 @@ final class Plugin
 
     private static function grantAdministratorCaps(): void
     {
+        if (!get_role(self::STAFF_ROLE)) {
+            add_role(self::STAFF_ROLE, 'Payment staff', ['read' => true, CAP_VIEW => true, CAP_MANAGE => true, CAP_REFUND => true]);
+        }
         $admin = get_role('administrator');
         if ($admin) {
             foreach ([CAP_VIEW, CAP_MANAGE, CAP_REFUND] as $cap) {
@@ -64,6 +73,11 @@ final class Plugin
         }
         add_action('init', [self::class, 'scheduleJobs']);
 
+        // Staff who can only use payment links go straight to them, and do not see the WordPress dashboard.
+        add_filter('login_redirect', static function ($to, $requested, $user) {
+            return $user instanceof \WP_User && self::isPaymentsOnly($user) ? admin_url('admin.php?page=' . AdminPage::SLUG) : $to;
+        }, 10, 3);
+
         add_action('rest_api_init', static function (): void {
             (new RequestsController())->register();
             (new StripeWebhookController())->register();
@@ -94,6 +108,12 @@ final class Plugin
                 (new SandboxCheckout(self::service()))->maybeRender();
             }, 0);
         }
+    }
+
+    /** A user who can see payment links but cannot edit the website (no other reason to be in wp-admin). */
+    public static function isPaymentsOnly(\WP_User $user): bool
+    {
+        return $user->has_cap(CAP_VIEW) && !$user->has_cap('edit_posts');
     }
 
     public static function service(): PaymentRequestService

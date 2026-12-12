@@ -4,7 +4,7 @@ namespace StJulians\PaymentLinks;
 
 final class Schema
 {
-    public const VERSION = '3';
+    public const VERSION = '4';
     public const VERSION_OPTION = 'stj_paylinks_schema_version';
 
     public static function requestsTable(): string
@@ -42,6 +42,7 @@ final class Schema
   pay_token varchar(64) NOT NULL,
   request_type varchar(32) NOT NULL,
   member_reference varchar(64) NOT NULL,
+  member_name varchar(100) NOT NULL DEFAULT '',
   amount_pence int(10) unsigned NOT NULL,
   currency char(3) NOT NULL,
   email varchar(190) DEFAULT NULL,

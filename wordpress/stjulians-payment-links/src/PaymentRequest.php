@@ -22,7 +22,10 @@ final class PaymentRequest
     /** Unguessable token for the member-facing page on the club website. */
     public string $pay_token;
     public string $request_type;
+    /** Optional membership number or booking reference ('' when there is none). */
     public string $member_reference;
+    /** Who is paying, as staff typed it. Requests made before names were recorded have ''. */
+    public string $member_name;
     public int $amount_pence;
     public string $currency;
     public ?string $email;
@@ -59,6 +62,7 @@ final class PaymentRequest
         $r->pay_token = (string) $row->pay_token;
         $r->request_type = (string) $row->request_type;
         $r->member_reference = (string) $row->member_reference;
+        $r->member_name = (string) ($row->member_name ?? '');
         $r->amount_pence = (int) $row->amount_pence;
         $r->currency = (string) $row->currency;
         $r->email = $row->email !== null && $row->email !== '' ? (string) $row->email : null;
@@ -122,16 +126,19 @@ final class PaymentRequest
         return add_query_arg('stj_pay', $this->pay_token, home_url('/'));
     }
 
+    /** The name to show for this request: the member's name, or the reference for older requests without one. */
+    public function displayName(): string
+    {
+        return $this->member_name !== '' ? $this->member_name : $this->member_reference;
+    }
+
     public function description(): string
     {
-        return sprintf(
-            '%s – %s – %s %s (%s)',
-            Plugin::clubName(),
-            RequestType::label($this->request_type),
-            RequestType::referenceLabel($this->request_type),
-            $this->member_reference,
-            $this->public_id
-        );
+        $parts = [Plugin::clubName(), RequestType::label($this->request_type), $this->displayName()];
+        if ($this->member_name !== '' && $this->member_reference !== '') {
+            $parts[] = RequestType::referenceLabel($this->request_type) . ' ' . $this->member_reference;
+        }
+        return implode(' – ', $parts) . ' (' . $this->public_id . ')';
     }
 
     /** @return array<string, mixed> */
@@ -145,6 +152,8 @@ final class PaymentRequest
             'request_type_label' => RequestType::label($this->request_type),
             'reference_label' => RequestType::referenceLabel($this->request_type),
             'member_reference' => $this->member_reference,
+            'member_name' => $this->member_name,
+            'display_name' => $this->displayName(),
             'amount_pence' => $this->amount_pence,
             'amount_formatted' => Money::format($this->amount_pence),
             'currency' => $this->currency,

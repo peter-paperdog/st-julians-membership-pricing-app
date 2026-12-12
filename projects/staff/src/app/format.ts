@@ -9,7 +9,7 @@ export function formatDate(iso: string | null): string {
 /** Status label for staff; "creating" past its lock is shown as unconfirmed, because it needs a retry. */
 export function statusLabel(r: PaymentRequest): string {
   if (r.status === 'creating') {
-    return r.unconfirmed ? 'Not confirmed' : 'Creating…';
+    return r.unconfirmed ? 'Needs a retry' : 'Creating…';
   }
   if (r.status === 'paid' && r.refunded_pence > 0) {
     return r.refunded_pence >= r.amount_pence ? 'Refunded' : 'Paid · part refunded';
@@ -17,7 +17,7 @@ export function statusLabel(r: PaymentRequest): string {
   if (r.status === 'active' && r.expired) {
     return 'Expired';
   }
-  return {active: 'Awaiting payment', failed: 'Failed', paid: 'Paid', cancelled: 'Cancelled'}[r.status];
+  return {active: 'Awaiting payment', failed: 'Link not created', paid: 'Paid', cancelled: 'Cancelled'}[r.status];
 }
 
 export function statusClass(r: PaymentRequest): string {

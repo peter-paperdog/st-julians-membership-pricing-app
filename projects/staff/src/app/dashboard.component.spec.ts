@@ -10,9 +10,9 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
     mode: 'test',
     month: {label: 'December 2026', from: '2026-12-01', to: '2026-12-31', payments: 2, received_pence: 300, refunds: 2, refunded_pence: 200,
       net_pence: 100, outstanding: 1, outstanding_pence: 25000},
-    expiring: [request({id: 7, member_reference: 'BK/7', expires_at: '2026-12-10T10:00:00+00:00'})],
-    recent_paid: [request({id: 4, member_reference: 'BK/4', status: 'paid', amount_formatted: '£2.00', paid_at: '2026-12-08T17:31:00+00:00'})],
-    attention: [{request: request({id: 9, public_id: 'STJ-261208-AAAAA', member_reference: 'M-9'}), reason: 'Paid twice: refund one payment', since: '2026-12-08T18:00:00+00:00'}],
+    expiring: [request({id: 7, member_reference: 'BK/7', display_name: 'Ann Lee', expires_at: '2026-12-10T10:00:00+00:00'})],
+    recent_paid: [request({id: 4, member_reference: 'BK/4', display_name: 'Bob Day', status: 'paid', amount_formatted: '£2.00', paid_at: '2026-12-08T17:31:00+00:00'})],
+    attention: [{request: request({id: 9, public_id: 'STJ-261208-AAAAA', member_reference: 'M-9', display_name: 'Cy Moss'}), reason: 'Paid twice: refund one payment', since: '2026-12-08T18:00:00+00:00'}],
     ...overrides,
   };
 }
@@ -42,10 +42,11 @@ describe('DashboardComponent', () => {
     expect(text).toContain('£3.00');
     expect(text).toContain('£2.00 refunded');
     expect(text).toContain('£250.00');
-    expect(text).toContain('BK/7');
-    expect(text).toContain('BK/4');
+    expect(text).toContain('Ann Lee');
+    expect(text).toContain('Bob Day');
     expect(text).toContain('Needs attention');
     expect(text).toContain('Paid twice: refund one payment');
+    expect(text).toContain('Cy Moss');
   });
 
   it('opens a request from the attention list', () => {

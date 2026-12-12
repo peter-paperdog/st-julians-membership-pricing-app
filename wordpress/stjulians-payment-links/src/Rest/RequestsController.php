@@ -247,6 +247,7 @@ final class RequestsController
     {
         return [
             'request_type' => (string) $request->get_param('request_type'),
+            'member_name' => (string) $request->get_param('member_name'),
             'member_reference' => (string) $request->get_param('member_reference'),
             'amount' => (string) $request->get_param('amount'),
             'email' => (string) $request->get_param('email'),

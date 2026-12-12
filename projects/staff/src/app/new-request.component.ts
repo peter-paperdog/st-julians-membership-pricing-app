@@ -1,22 +1,40 @@
 import {Component, EventEmitter, Input, OnInit, Output, inject, signal, ChangeDetectionStrategy} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {LowerCasePipe} from '@angular/common';
 import {ApiService} from './api.service';
 import {ApiError, Preview, RequestForm, RequestTypeInfo, StaffConfig} from './models';
 import {expiryLabel, formatDate, pounds, statusClass, statusLabel} from './format';
 import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
 
+/** What happened when the link was created: emailed (true), not emailed on purpose (null), or the email failed. */
+export interface Created {
+  id: number;
+  emailed: boolean | null;
+}
+
+/** Hints for the optional reference, by request type. */
+const REFERENCE_HINTS: Record<string, string> = {
+  new_membership: 'Optional. Only if the Club Secretary gave the application a reference.',
+  membership_renewal: 'Optional. The member\'s membership number, if you have it.',
+  booking_deposit: 'Optional. For example the booking date or event, so you can find it later.',
+};
+
 /**
  * Two steps: fill in → the server validates and shows what will be created (preview),
  * then staff confirm. The preview's idempotency key makes a double click or a resubmit
- * return the same request instead of creating a second link.
+ * return the same request instead of creating a second link. When there is an email address,
+ * the link is emailed straight away unless staff untick that on the review step.
  */
 @Component({
   selector: 'stj-new-request',
-  imports: [FormsModule, FeeCalculatorComponent],
+  imports: [FormsModule, FeeCalculatorComponent, LowerCasePipe],
+  host: {'(input)': 'clearError($event)', '(change)': 'clearError($event)'},
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     @if (error(); as e) {
-      <div class="notice notice-error"><p>{{ e.message }}</p></div>
+      <div class="notice notice-error" role="alert">
+        <p>{{ hasFieldErrors() ? 'Please correct the fields marked in red below.' : e.message }}</p>
+      </div>
     }
 
     @if (!preview()) {
@@ -38,10 +56,20 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
               </td>
             </tr>
             <tr>
+              <th scope="row"><label for="stj-name">Member's name</label></th>
+              <td>
+                <input id="stj-name" type="text" name="member_name" class="regular-text" [(ngModel)]="form.member_name"
+                       maxlength="100" autocomplete="off" required aria-describedby="stj-name-help">
+                <p class="description" id="stj-name-help">The person paying, as it should appear on the email and the payment page.</p>
+                @if (fieldError('member_name'); as m) { <span class="stj-field-error">{{ m }}</span> }
+              </td>
+            </tr>
+            <tr>
               <th scope="row"><label for="stj-ref">{{ selectedType()?.reference_label ?? 'Reference' }}</label></th>
               <td>
                 <input id="stj-ref" type="text" name="member_reference" class="regular-text" [(ngModel)]="form.member_reference"
-                       maxlength="40" autocomplete="off" required>
+                       maxlength="40" autocomplete="off" aria-describedby="stj-ref-help">
+                <p class="description" id="stj-ref-help">{{ referenceHint() }}</p>
                 @if (fieldError('member_reference'); as m) { <span class="stj-field-error">{{ m }}</span> }
               </td>
             </tr>
@@ -67,7 +95,7 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
               <th scope="row"><label for="stj-email">Member's email</label></th>
               <td>
                 <input id="stj-email" name="email" type="email" class="regular-text" [(ngModel)]="form.email" autocomplete="off">
-                <p class="description">Optional. Needed to email the link{{ config.notifications.member_receipts ? ', a reminder and a receipt' : ' and a reminder' }} from here.</p>
+                <p class="description">Optional. With an email address the link{{ config.notifications.member_receipts ? ', a reminder and a receipt' : ' and a reminder' }} can be emailed from here; without one you copy the link and send it yourself.</p>
                 @if (fieldError('email'); as m) { <span class="stj-field-error">{{ m }}</span> }
               </td>
             </tr>
@@ -113,7 +141,10 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
           <h2>Check the details</h2>
           <table class="stj-summary">
             <tr><th>Payment for</th><td>{{ p.request.request_type_label }}</td></tr>
-            <tr><th>{{ p.request.reference_label }}</th><td><strong>{{ p.request.member_reference }}</strong></td></tr>
+            <tr><th>Member's name</th><td><strong>{{ p.request.member_name }}</strong></td></tr>
+            @if (p.request.member_reference) {
+              <tr><th>{{ p.request.reference_label }}</th><td>{{ p.request.member_reference }}</td></tr>
+            }
             <tr><th>Amount</th><td><strong>{{ p.request.amount_formatted }}</strong></td></tr>
             @if (p.request.fee_basis) { <tr><th>Worked out</th><td>{{ p.request.fee_basis }}</td></tr> }
             <tr><th>Member's email</th><td>{{ p.request.email ?? '(none: you will copy the link yourself)' }}</td></tr>
@@ -125,14 +156,21 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
             @if (p.request.secretary_approved) {
               <tr><th>Approval</th><td>Club Secretary approved</td></tr>
             }
-            @if (p.provider; as prov) {
-              <tr><th>Paid through</th><td>{{ prov.label }} ({{ prov.mode === 'live' ? 'live' : 'test mode' }})</td></tr>
+            @if (p.provider?.mode === 'test') {
+              <tr><th>Test mode</th><td>The member can only pay with a test card: no real money is taken.</td></tr>
             }
           </table>
 
+          @if (p.request.email && config.can_send_email) {
+            <p class="stj-send-now">
+              <label><input type="checkbox" name="sendNow" [(ngModel)]="sendNow">
+                Email the link to <strong>{{ p.request.email }}</strong> as soon as it is created</label>
+            </p>
+          }
+
           @if (p.open_requests.length) {
             <div class="stj-confirm">
-              <p><strong>{{ p.request.member_reference }} already has an open payment request:</strong></p>
+              <p><strong>{{ p.request.member_name }} already has an open {{ p.request.request_type_label | lowercase }} request:</strong></p>
               <ul>
                 @for (o of p.open_requests; track o.id) {
                   <li><a [href]="'#/request/' + o.id">{{ o.public_id }}</a>: {{ o.amount_formatted }},
@@ -146,7 +184,7 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
 
           @if (p.recently_paid.length) {
             <div class="stj-confirm">
-              <p><strong>Already paid recently for {{ p.request.member_reference }}:</strong></p>
+              <p><strong>{{ p.request.member_name }} already paid a {{ p.request.request_type_label | lowercase }} recently:</strong></p>
               <ul>
                 @for (o of p.recently_paid; track o.id) {
                   <li><a [href]="'#/request/' + o.id">{{ o.public_id }}</a>: {{ o.amount_formatted }}, paid {{ formatDate(o.paid_at) }}</li>
@@ -159,7 +197,7 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
 
           <div class="stj-actions">
             <button type="button" class="button button-primary" (click)="create(p)" [disabled]="busy() || !canCreate(p)">
-              {{ busy() ? 'Creating link…' : 'Create payment link' }}
+              {{ busy() ? 'Creating link…' : (sendNow && p.request.email && config.can_send_email ? 'Create and email the link' : 'Create payment link') }}
             </button>
             <button type="button" class="button" (click)="edit()" [disabled]="busy()">Change details</button>
           </div>
@@ -170,7 +208,7 @@ import {FeeCalculatorComponent, FeeResult} from './fee-calculator.component';
 })
 export class NewRequestComponent implements OnInit {
   @Input({required: true}) config!: StaffConfig;
-  @Output() readonly created = new EventEmitter<number>();
+  @Output() readonly created = new EventEmitter<Created>();
   @Output() readonly cancelled = new EventEmitter<void>();
 
   private readonly api = inject(ApiService);
@@ -181,7 +219,8 @@ export class NewRequestComponent implements OnInit {
   /** The amount the calculator filled in; the basis is dropped if staff change it afterwards. */
   private feeAmount: string | null = null;
 
-  form: RequestForm = {request_type: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14, reminder: false};
+  form: RequestForm = {request_type: '', member_name: '', member_reference: '', amount: '', email: '', secretary_approved: false, expires_in_days: 14, reminder: false};
+  sendNow = true;
   confirmReplace = false;
   confirmDuplicate = false;
 
@@ -216,6 +255,11 @@ export class NewRequestComponent implements OnInit {
     this.form.fee_basis = fee.basis;
     this.feeAmount = fee.amount;
     this.showFee.set(false);
+    const e = this.error();
+    if (e?.fields['amount']) {
+      const {amount: _, ...fields} = e.fields;
+      this.error.set(Object.keys(fields).length ? {...e, fields} : null);
+    }
   }
 
   feeBasisApplies(): boolean {
@@ -243,6 +287,39 @@ export class NewRequestComponent implements OnInit {
     return this.error()?.fields[field];
   }
 
+  hasFieldErrors(): boolean {
+    return Object.keys(this.error()?.fields ?? {}).length > 0;
+  }
+
+  referenceHint(): string {
+    return REFERENCE_HINTS[this.form.request_type] ?? 'Optional.';
+  }
+
+  /** A field's error goes as soon as staff change that field, so an old message never sits next to a fixed value. */
+  clearError(event: Event): void {
+    const name = (event.target as HTMLInputElement | null)?.name;
+    const e = this.error();
+    if (!e || !name) {
+      return;
+    }
+    const field = name === 'fee_basis' ? 'amount' : name;
+    if (field in e.fields) {
+      const fields = {...e.fields};
+      delete fields[field];
+      this.error.set(Object.keys(fields).length ? {...e, fields} : null);
+    }
+  }
+
+  /** After a refused review, move to the first field that needs correcting. */
+  private focusFirstError(): void {
+    setTimeout(() => {
+      const first = document.querySelector('stj-new-request .stj-field-error');
+      const input = first?.closest('td')?.querySelector<HTMLElement>('input, select');
+      first?.scrollIntoView?.({block: 'center'});
+      input?.focus();
+    });
+  }
+
   review(): void {
     if (!this.selectedType()?.requires_secretary_approval) {
       this.form.secretary_approved = false;
@@ -259,12 +336,14 @@ export class NewRequestComponent implements OnInit {
       next: p => {
         this.confirmReplace = false;
         this.confirmDuplicate = false;
+        this.sendNow = true;
         this.preview.set(p);
         this.busy.set(false);
       },
       error: (e: ApiError) => {
         this.error.set(e);
         this.busy.set(false);
+        this.focusFirstError();
       },
     });
   }
@@ -282,8 +361,18 @@ export class NewRequestComponent implements OnInit {
     this.busy.set(true);
     this.error.set(null);
     const replace = this.confirmReplace ? p.open_requests.map(o => o.id) : [];
+    const email = this.sendNow && !!p.request.email && this.config.can_send_email;
     this.api.create(this.form, p.idempotency_key, replace).subscribe({
-      next: r => this.created.emit(r.id),
+      next: r => {
+        if (!email || r.status !== 'active') {
+          this.created.emit({id: r.id, emailed: null});
+          return;
+        }
+        this.api.action(r.id, 'send-email').subscribe({
+          next: () => this.created.emit({id: r.id, emailed: true}),
+          error: () => this.created.emit({id: r.id, emailed: false}),
+        });
+      },
       error: (e: ApiError) => {
         this.busy.set(false);
         this.error.set(e);

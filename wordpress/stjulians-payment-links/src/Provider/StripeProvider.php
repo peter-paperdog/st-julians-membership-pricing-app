@@ -56,6 +56,7 @@ final class StripeProvider implements Provider
             'stj_request_id' => $request->public_id,
             'stj_request_type' => $request->request_type,
             'stj_reference' => $request->member_reference,
+            'stj_member_name' => $request->member_name,
         ];
 
         $price = $this->call('POST', '/prices', [

@@ -75,3 +75,13 @@
 .stj-paylinks-wrap .stj-breakdown-row { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
 .stj-paylinks-wrap .stj-breakdown-row .stj-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .stj-paylinks-wrap .stj-breakdown-total { margin-top: 4px; padding-top: 8px; border-top: 1px solid #dcdcde; font-weight: 600; font-size: 14px; }
+
+/* Tabs under the page title, the same on every view. */
+.stj-paylinks-wrap .stj-tabs { margin: 8px 0 12px; }
+/* Collapsed extras: the email text to copy, technical details. */
+.stj-paylinks-wrap details.stj-details { margin-top: 12px; }
+.stj-paylinks-wrap details.stj-details > summary { cursor: pointer; color: #2271b1; padding: 4px 0; }
+.stj-paylinks-wrap details.stj-card.stj-details > summary { color: #1d2327; font-weight: 600; font-size: 14px; }
+.stj-paylinks-wrap .stj-send-now { background: #f0f6fc; border-left: 4px solid #2271b1; padding: 10px 12px; margin: 12px 0 0; }
+.stj-paylinks-wrap .stj-sub { display: block; font-size: 12px; color: #646970; font-weight: 400; }
+.stj-paylinks-wrap #stj-search { width: 16em; }

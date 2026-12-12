@@ -21,6 +21,7 @@ final class EmailTemplate
         $until = self::validUntil($r);
 
         return self::member(
+            $r->member_name,
             sprintf('%s – payment request for your %s (%s)', $club, $purpose, $r->public_id),
             [sprintf('Please use the secure link below to pay your %s of %s.', $purpose, $amount)],
             self::requestRows($r),
@@ -39,6 +40,7 @@ final class EmailTemplate
         $until = self::validUntil($r);
 
         return self::member(
+            $r->member_name,
             sprintf('%s – reminder: payment for your %s (%s)', $club, $purpose, $r->public_id),
             [sprintf('This is a friendly reminder that your %s of %s has not been paid yet.', $purpose, Money::format($r->amount_pence))],
             self::requestRows($r),
@@ -63,6 +65,7 @@ final class EmailTemplate
         }
 
         return self::member(
+            $r->member_name,
             sprintf('%s – payment received for your %s (%s)', $club, $purpose, $r->public_id),
             [sprintf('Thank you. We have received your payment of %s for your %s.', Money::format($r->amount_pence), $purpose)],
             $rows,
@@ -128,13 +131,14 @@ final class EmailTemplate
      * @param string[] $outro
      * @return array{subject: string, text: string, html: string}
      */
-    private static function member(string $subject, array $intro, array $rows, ?PaymentRequest $link, array $afterButton, array $notes, array $outro): array
+    private static function member(string $name, string $subject, array $intro, array $rows, ?PaymentRequest $link, array $afterButton, array $notes, array $outro): array
     {
         $club = Plugin::clubName();
         $url = $link ? $link->payPageUrl() : null;
         $amount = $link ? Money::format($link->amount_pence) : '';
 
-        $text = ['Dear Member,', ''];
+        $greeting = 'Dear ' . ($name !== '' ? $name : 'Member') . ',';
+        $text = [$greeting, ''];
         foreach ($intro as $p) {
             $text[] = $p;
             $text[] = '';
@@ -155,7 +159,7 @@ final class EmailTemplate
         $text[] = $club;
 
         $e = static fn (string $s): string => esc_html($s);
-        $body = '<p style="margin:0 0 16px;">Dear Member,</p>';
+        $body = '<p style="margin:0 0 16px;">' . $e($greeting) . '</p>';
         foreach ($intro as $p) {
             $body .= '<p style="margin:0 0 20px;">' . self::boldAmount($e($p), $e($link ? $amount : '')) . '</p>';
         }
@@ -187,11 +191,13 @@ final class EmailTemplate
      */
     private static function staff(PaymentRequest $r, string $subjectPrefix, array $lead, array $extraRows): array
     {
-        $subject = sprintf('[Payment links] %s%s %s – %s (%s)', $subjectPrefix, RequestType::label($r->request_type), $r->member_reference, Money::format($r->amount_pence), $r->public_id);
+        $subject = sprintf('[Payment links] %s%s %s – %s (%s)', $subjectPrefix, RequestType::label($r->request_type), $r->displayName(), Money::format($r->amount_pence), $r->public_id);
         $creator = get_userdata($r->created_by);
-        $rows = [
+        $rows = array_filter([
             'Type' => RequestType::label($r->request_type),
+            'Name' => $r->member_name,
             RequestType::referenceLabel($r->request_type) => $r->member_reference,
+        ], static fn ($v) => $v !== '') + [
             'Payment request' => $r->public_id,
             'Amount' => Money::format($r->amount_pence),
         ] + array_filter($extraRows, static fn ($v) => $v !== '') + [
@@ -223,8 +229,10 @@ final class EmailTemplate
     /** @return array<string, string> */
     private static function requestRows(PaymentRequest $r): array
     {
-        return [
+        return array_filter([
+            'Name' => $r->member_name,
             RequestType::referenceLabel($r->request_type) => $r->member_reference,
+        ], static fn ($v) => $v !== '') + [
             'Payment request' => $r->public_id,
             'Amount' => Money::format($r->amount_pence) . ' (GBP)',
         ];

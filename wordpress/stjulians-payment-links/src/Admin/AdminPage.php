@@ -31,6 +31,16 @@ final class AdminPage
                 58
             );
             add_action('admin_print_styles-' . $hook, [$this, 'enqueueStyles']);
+            if (Plugin::isPaymentsOnly(wp_get_current_user())) {
+                remove_menu_page('index.php');
+            }
+        });
+        // The WordPress dashboard means nothing to payments-only staff: send them to Payment links.
+        add_action('load-index.php', static function (): void {
+            if (Plugin::isPaymentsOnly(wp_get_current_user())) {
+                wp_safe_redirect(admin_url('admin.php?page=' . self::SLUG));
+                exit;
+            }
         });
     }
 

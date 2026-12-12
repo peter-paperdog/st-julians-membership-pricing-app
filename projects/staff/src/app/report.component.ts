@@ -61,8 +61,8 @@ export function presetRange(preset: Exclude<Preset, 'custom'>, today: Date = new
         <div class="stj-field">
           <label for="stj-report-mode">Payments</label>
           <select id="stj-report-mode" name="mode" [(ngModel)]="mode">
-            <option value="live">Live</option>
-            <option value="test">Test</option>
+            <option value="live">Real payments</option>
+            <option value="test">Test payments</option>
           </select>
         </div>
         <div class="stj-field stj-field--action">

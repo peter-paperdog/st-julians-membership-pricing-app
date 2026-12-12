@@ -109,6 +109,7 @@ final class Report
                 'kind' => 'Payment',
                 'public_id' => $r->public_id,
                 'type' => RequestType::label($r->request_type),
+                'name' => $r->member_name,
                 'reference' => $r->member_reference,
                 'amount_pence' => $r->amount_pence,
                 'currency' => $r->currency,
@@ -125,6 +126,7 @@ final class Report
                 'kind' => 'Refund',
                 'public_id' => (string) $f->public_id,
                 'type' => RequestType::label((string) $f->request_type),
+                'name' => (string) ($f->member_name ?? ''),
                 'reference' => (string) $f->member_reference,
                 'amount_pence' => -(int) $f->amount_pence,
                 'currency' => (string) $f->currency,
@@ -147,7 +149,7 @@ final class Report
      */
     public static function csv(array $rows, string $mode): string
     {
-        $lines = [['Date', 'Time', 'Type', 'Payment request', 'Payment for', 'Reference', 'Amount', 'Currency', 'Status', 'Provider reference', 'Mode', 'Staff', 'Note']];
+        $lines = [['Date', 'Time', 'Type', 'Payment request', 'Payment for', 'Name', 'Reference', 'Amount', 'Currency', 'Status', 'Provider reference', 'Mode', 'Staff', 'Note']];
         $tz = new \DateTimeZone('Europe/London');
         foreach ($rows as $r) {
             $when = (new \DateTimeImmutable((string) $r['at'], new \DateTimeZone('UTC')))->setTimezone($tz);
@@ -157,6 +159,7 @@ final class Report
                 self::text((string) $r['kind']),
                 self::text((string) $r['public_id']),
                 self::text((string) $r['type']),
+                self::text((string) ($r['name'] ?? '')),
                 self::text((string) $r['reference']),
                 number_format(((int) $r['amount_pence']) / 100, 2, '.', ''),
                 self::text((string) $r['currency']),

@@ -66,13 +66,21 @@ Prices, Products, Payment Links and Refunds, and read access to Checkout Session
 Administrators get all three when the plugin is activated. Give them to other staff roles or users with a role
 editor plugin, or with `get_role('editor')->add_cap('stj_manage_payment_links')`.
 
+For staff who only take payments (the club office), give their WordPress user the **Payment staff** role
+(`stj_payment_staff`, created on activation and on upgrade). It has all three capabilities and nothing else: the
+admin menu shows only Payment links, and they land there after logging in instead of on the WordPress dashboard.
+
+Each request names the person paying (required) and optionally a reference: the membership number for renewals,
+an application reference for new members, a booking reference for deposits. "One open request per member" is
+matched on the type and reference, or, without a reference, on the type and the name (ignoring case and spaces).
+
 Links expire after the number of days chosen on the form (7, 14, 30 or 90; or never). An hourly WP-Cron job
 deactivates expired links, after checking with the provider that they were not paid; the pay page stops
 forwarding to the checkout as soon as the date passes. WP-Cron runs on page visits, so on a quiet site add a
 real cron job (`wp cron event run --due-now`) if expiry must be exact to the hour.
 
 Refunds made in the Stripe Dashboard appear on the request through the refund webhooks or the
-"Check refunds" button; the plugin always reads the amounts from the Stripe API, not from the event.
+"Check for refunds made elsewhere" button (under Technical details); the plugin always reads the amounts from the Stripe API, not from the event.
 
 ### The member's pay page
 
@@ -118,7 +126,7 @@ from being recorded; it shows in the request's history (in red), without the add
 
 | Email | To | When |
 |---|---|---|
-| Payment request | member | staff press "Email the link" |
+| Payment request | member | straight after the link is created (ticked by default on the review step), or when staff press "Email the link" |
 | Reminder | member | ticked on the form: 3 days before the link expires (or after 7 days without expiry), once, only while still unpaid; checked by the hourly cron job |
 | Receipt | member | when paid, if the request has an email address (turn off with `STJ_PAYLINKS_MEMBER_RECEIPTS` if Stripe's own receipts are enough) |
 | Paid | staff | when paid: the request's creator plus `STJ_PAYLINKS_NOTIFY_EMAILS` |

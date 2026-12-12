@@ -70,6 +70,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         return $overrides + [
             'request_type' => 'membership_renewal',
+            'member_name' => 'Jane Member',
             'member_reference' => 'M-1042',
             'amount' => '925.00',
             'email' => 'member@example.test',

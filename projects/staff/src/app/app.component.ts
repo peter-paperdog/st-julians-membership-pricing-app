@@ -2,7 +2,7 @@ import {Component, NgZone, OnDestroy, OnInit, inject, signal, ChangeDetectionStr
 import {ApiService} from './api.service';
 import {StaffConfig} from './models';
 import {RequestListComponent} from './request-list.component';
-import {NewRequestComponent} from './new-request.component';
+import {Created, NewRequestComponent} from './new-request.component';
 import {RequestDetailComponent} from './request-detail.component';
 import {ReportComponent} from './report.component';
 import {DashboardComponent} from './dashboard.component';
@@ -27,19 +27,22 @@ function parseHash(hash: string): Route {
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <h1 class="wp-heading-inline">Payment links</h1>
-    @if (config()?.can_manage && config()?.provider && route().view !== 'new') {
-      <a class="page-title-action" href="#/new">New payment request</a>
-    }
-    @if (config() && route().view !== 'report') {
-      <a class="page-title-action" href="#/report">Report</a>
-    }
-    @if (config()?.provider; as p) {
-      <span class="stj-badge" [class.stj-badge--test]="p.mode === 'test'" [class.stj-badge--live]="p.mode === 'live'"
-            style="margin-left: 8px; vertical-align: middle">
-        {{ p.label }} · {{ p.mode === 'live' ? 'LIVE payments' : 'test mode' }}
-      </span>
+    @if (config()?.provider?.mode === 'live') {
+      <span class="stj-badge stj-badge--live" style="margin-left: 8px; vertical-align: middle">Live payments</span>
     }
     <hr class="wp-header-end">
+    @if (config(); as c) {
+      <nav class="nav-tab-wrapper stj-tabs" aria-label="Payment links">
+        <a href="#/" class="nav-tab" [class.nav-tab-active]="route().view === 'list' || route().view === 'detail'"
+           [attr.aria-current]="route().view === 'list' ? 'page' : null">Payment requests</a>
+        @if (c.can_manage && c.provider) {
+          <a href="#/new" class="nav-tab" [class.nav-tab-active]="route().view === 'new'"
+             [attr.aria-current]="route().view === 'new' ? 'page' : null">+ New payment request</a>
+        }
+        <a href="#/report" class="nav-tab" [class.nav-tab-active]="route().view === 'report'"
+           [attr.aria-current]="route().view === 'report' ? 'page' : null">Report</a>
+      </nav>
+    }
 
     @if (loadError()) {
       <div class="notice notice-error"><p>{{ loadError() }}</p></div>
@@ -52,19 +55,19 @@ function parseHash(hash: string): Route {
         </div>
       } @else if (c.provider.mode === 'test') {
         <div class="notice notice-warning">
-          <p>Test mode: links created here take test payments only. No real money is collected.</p>
+          <p><strong>Test mode:</strong> links created here take test payments only. No real money is collected.</p>
         </div>
       }
 
       @switch (route().view) {
         @case ('new') {
-          <stj-new-request [config]="c" (created)="go('#/request/' + $event)" (cancelled)="go('#/')"/>
+          <stj-new-request [config]="c" (created)="justCreated($event)" (cancelled)="go('#/')"/>
         }
         @case ('report') {
           <stj-report [config]="c"/>
         }
         @case ('detail') {
-          <stj-request-detail [id]="detailId()" [config]="c" (back)="go('#/')" (open)="go('#/request/' + $event)"/>
+          <stj-request-detail [id]="detailId()" [config]="c" [created]="created()" (back)="go('#/')" (open)="go('#/request/' + $event)"/>
         }
         @default {
           <stj-dashboard (open)="go('#/request/' + $event)"/>
@@ -83,6 +86,8 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly config = signal<StaffConfig | null>(null);
   readonly loadError = signal('');
   readonly route = signal<Route>(parseHash(location.hash));
+  /** The request just created, so its page can say what happened (link emailed or not). */
+  readonly created = signal<Created | null>(null);
 
   private readonly onHash = () => this.zone.run(() => {
     this.route.set(parseHash(location.hash));
@@ -99,6 +104,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     window.removeEventListener('hashchange', this.onHash);
+  }
+
+  justCreated(c: Created): void {
+    this.created.set(c);
+    this.go('#/request/' + c.id);
   }
 
   detailId(): number {

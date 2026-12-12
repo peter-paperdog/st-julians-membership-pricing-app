@@ -12,13 +12,13 @@ final class RequestType
         self::NEW_MEMBERSHIP => [
             'label' => 'New membership',
             'purpose' => 'new membership fee',
-            'reference_label' => 'Membership reference',
+            'reference_label' => 'Application reference',
             'requires_secretary_approval' => true,
         ],
         self::MEMBERSHIP_RENEWAL => [
             'label' => 'Membership renewal',
             'purpose' => 'membership renewal fee',
-            'reference_label' => 'Membership reference',
+            'reference_label' => 'Membership number',
             'requires_secretary_approval' => false,
         ],
         self::BOOKING_DEPOSIT => [

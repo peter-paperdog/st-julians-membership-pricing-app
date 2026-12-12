@@ -13,7 +13,8 @@ use StJulians\PaymentLinks\Provider\RefundResult;
  * Guarantees:
  *  - the same submission (idempotency key) never creates a second request or link;
  *  - a request has at most one provider link, and at most one open request exists per
- *    type + reference unless staff explicitly replace it (the old link is deactivated first);
+ *    type + reference (or type + member name when there is no reference) unless staff explicitly
+ *    replace it (the old link is deactivated first);
  *  - a request is marked paid only from provider data (webhook or API), and only once;
  *  - an expired link is deactivated like a cancellation: only after checking it was not paid;
  *  - refunds never exceed the payment: every refund (also one in progress) reserves its amount,
@@ -74,6 +75,7 @@ final class PaymentRequestService
                 'request_type' => $data['request_type'],
                 'request_type_label' => RequestType::label($data['request_type']),
                 'reference_label' => RequestType::referenceLabel($data['request_type']),
+                'member_name' => $data['member_name'],
                 'member_reference' => $data['member_reference'],
                 'amount_pence' => $data['amount_pence'],
                 'amount_formatted' => Money::format($data['amount_pence']),
@@ -86,8 +88,8 @@ final class PaymentRequestService
                 'remind_at' => $data['reminder'] ? gmdate('c', time() + self::reminderOffset($data['expires_in_days'])) : null,
                 'fee_basis' => $data['fee_basis'],
             ],
-            'open_requests' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findOpenFor($data['request_type'], $data['member_reference'])),
-            'recently_paid' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findRecentlyPaidFor($data['request_type'], $data['member_reference'])),
+            'open_requests' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findOpenFor($data['request_type'], $data['member_reference'], $data['member_name'])),
+            'recently_paid' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $this->repo->findRecentlyPaidFor($data['request_type'], $data['member_reference'], $data['member_name'])),
             'idempotency_key' => wp_generate_uuid4(),
             'provider' => $this->provider ? ['label' => $this->provider->label(), 'mode' => $this->provider->mode()] : null,
         ];
@@ -113,13 +115,13 @@ final class PaymentRequestService
 
         $provider = $this->requireProvider();
 
-        $open = $this->repo->findOpenFor($data['request_type'], $data['member_reference']);
+        $open = $this->repo->findOpenFor($data['request_type'], $data['member_reference'], $data['member_name']);
         $replaceIds = array_map('intval', (array) ($input['replace_request_ids'] ?? []));
         foreach ($open as $o) {
             if (!in_array($o->id, $replaceIds, true)) {
                 throw new ServiceException(
                     'open_request_exists',
-                    sprintf('%s already has an open payment request (%s). Confirm that it should be cancelled and replaced.', $data['member_reference'], $o->public_id),
+                    sprintf('%s already has an open payment request (%s). Confirm that it should be cancelled and replaced.', $data['member_name'], $o->public_id),
                     409,
                     ['open_requests' => array_map(static fn (PaymentRequest $r) => $r->toArray(), $open)]
                 );
@@ -141,6 +143,7 @@ final class PaymentRequestService
                 'pay_token' => bin2hex(random_bytes(20)),
                 'request_type' => $data['request_type'],
                 'member_reference' => $data['member_reference'],
+                'member_name' => $data['member_name'],
                 'amount_pence' => $data['amount_pence'],
                 'currency' => 'GBP',
                 'email' => $data['email'],
@@ -562,6 +565,7 @@ final class PaymentRequestService
         if (
             $existing->request_type !== $data['request_type']
             || $existing->member_reference !== $data['member_reference']
+            || $existing->member_name !== $data['member_name']
             || $existing->amount_pence !== $data['amount_pence']
         ) {
             throw new ServiceException(
@@ -579,7 +583,7 @@ final class PaymentRequestService
 
         // Replacing: deactivate the earlier open requests for this reference before a new link exists.
         if ($request->replaces_id !== null) {
-            foreach ($this->repo->findOpenFor($request->request_type, $request->member_reference) as $older) {
+            foreach ($this->repo->findOpenFor($request->request_type, $request->member_reference, $request->member_name) as $older) {
                 if ($older->id >= $request->id) {
                     continue;
                 }
@@ -770,7 +774,7 @@ final class PaymentRequestService
 
     /**
      * @param array<string, mixed> $input
-     * @return array{request_type: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int, reminder: bool, fee_basis: ?string}
+     * @return array{request_type: string, member_name: string, member_reference: string, amount_pence: int, email: ?string, secretary_approved: bool, expires_in_days: int, reminder: bool, fee_basis: ?string}
      */
     public function validate(array $input): array
     {
@@ -781,10 +785,16 @@ final class PaymentRequestService
             $errors['request_type'] = 'Choose what the payment is for.';
         }
 
+        $name = preg_replace('/\s+/', ' ', trim(sanitize_text_field((string) ($input['member_name'] ?? '')))) ?? '';
+        if ($name === '') {
+            $errors['member_name'] = 'Enter the name of the person paying.';
+        } elseif (mb_strlen($name) > 100) {
+            $errors['member_name'] = 'Use up to 100 characters.';
+        }
+
+        // Optional: a membership number or booking reference, if the club has one for this payment.
         $reference = preg_replace('/\s+/', ' ', trim((string) ($input['member_reference'] ?? ''))) ?? '';
-        if ($reference === '') {
-            $errors['member_reference'] = 'Enter the membership or booking reference.';
-        } elseif (strlen($reference) > 40 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 \/._-]*$/', $reference)) {
+        if ($reference !== '' && (strlen($reference) > 40 || !preg_match('/^[A-Za-z0-9][A-Za-z0-9 \/._-]*$/', $reference))) {
             $errors['member_reference'] = 'Use up to 40 letters, numbers, spaces, slashes, dots, hyphens or underscores.';
         }
 
@@ -831,6 +841,7 @@ final class PaymentRequestService
 
         return [
             'request_type' => $type,
+            'member_name' => $name,
             'member_reference' => $reference,
             'amount_pence' => (int) $pence,
             'email' => $email !== '' ? strtolower($email) : null,

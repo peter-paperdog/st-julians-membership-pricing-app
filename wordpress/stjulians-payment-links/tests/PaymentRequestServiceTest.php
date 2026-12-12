@@ -154,6 +154,34 @@ final class PaymentRequestServiceTest extends TestCase
         $this->assertCount(1, $this->service->repository()->findOpenFor('membership_renewal', 'M-1042'));
     }
 
+    public function testWithoutAReferenceTheMemberNameFindsTheOpenRequest(): void
+    {
+        $first = $this->service->create(self::form(['member_reference' => '', 'member_name' => 'Ann  Lee']), $this->staff);
+        $this->assertSame('', $first->member_reference);
+        $this->assertSame('Ann Lee', $first->member_name, 'spaces tidied');
+        $this->assertStringContainsString('Ann Lee', $first->description());
+
+        try {
+            $this->service->create(self::form(['member_reference' => '', 'member_name' => 'ann lee']), $this->staff);
+            $this->fail('Expected conflict');
+        } catch (ServiceException $e) {
+            $this->assertSame('open_request_exists', $e->errorCode());
+        }
+        // Someone else, or the same name with a reference, is a separate request.
+        $this->service->create(self::form(['member_reference' => '', 'member_name' => 'Bob Lee']), $this->staff);
+        $this->assertCount(1, $this->service->repository()->findOpenFor('membership_renewal', '', 'ANN LEE'));
+    }
+
+    public function testTheMemberNameIsRequired(): void
+    {
+        try {
+            $this->service->preview(self::form(['member_name' => '  ']), $this->staff);
+            $this->fail('Expected validation error');
+        } catch (\StJulians\PaymentLinks\ValidationException $e) {
+            $this->assertArrayHasKey('member_name', $e->fieldErrors());
+        }
+    }
+
     public function testReplacementIsAbortedIfOldLinkCannotBeDeactivated(): void
     {
         $first = $this->service->create(self::form(), $this->staff);

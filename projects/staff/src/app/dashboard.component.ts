@@ -17,8 +17,8 @@ import {formatDate, pounds} from './format';
           <p><strong>Needs attention</strong></p>
           <ul>
             @for (a of d.attention; track a.request.id + a.reason) {
-              <li><a [href]="'#/request/' + a.request.id" (click)="go($event, a.request.id)">{{ a.request.public_id }}</a>
-                · {{ a.request.member_reference }} · {{ a.reason }}
+              <li><a [href]="'#/request/' + a.request.id" (click)="go($event, a.request.id)">{{ a.request.display_name }}</a>
+                · {{ a.request.request_type_label }} · {{ a.reason }}
                 @if (a.since) { <span class="stj-muted">({{ formatDate(a.since) }})</span> }</li>
             }
           </ul>
@@ -37,16 +37,18 @@ import {formatDate, pounds} from './format';
           <span class="stj-muted">{{ d.month.outstanding }} open {{ d.month.outstanding === 1 ? 'link' : 'links' }}</span>
         </div>
         <div class="stj-tile">
-          <span class="stj-tile-label">Expiring in 3 days</span>
+          <span class="stj-tile-label">Unpaid links ending soon</span>
           <span class="stj-tile-value">{{ d.expiring.length }}</span>
           @for (r of d.expiring.slice(0, 3); track r.id) {
-            <span class="stj-muted"><a [href]="'#/request/' + r.id" (click)="go($event, r.id)">{{ r.member_reference }}</a> · {{ formatDate(r.expires_at) }}</span>
+            <span class="stj-muted"><a [href]="'#/request/' + r.id" (click)="go($event, r.id)">{{ r.display_name }}</a> · stops working {{ formatDate(r.expires_at) }}</span>
+          } @empty {
+            <span class="stj-muted">None in the next 3 days</span>
           }
         </div>
         <div class="stj-tile">
           <span class="stj-tile-label">Latest payments</span>
           @for (r of d.recent_paid; track r.id) {
-            <span><a [href]="'#/request/' + r.id" (click)="go($event, r.id)">{{ r.member_reference }}</a> {{ r.amount_formatted }}
+            <span><a [href]="'#/request/' + r.id" (click)="go($event, r.id)">{{ r.display_name }}</a> {{ r.amount_formatted }}
               <span class="stj-muted">{{ formatDate(r.paid_at) }}</span></span>
           } @empty {
             <span class="stj-muted">None yet</span>

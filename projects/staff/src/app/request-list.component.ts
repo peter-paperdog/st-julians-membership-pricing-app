@@ -19,7 +19,7 @@ import {formatDate, statusClass, statusLabel} from './format';
     </ul>
     <form class="search-box" (ngSubmit)="load(1)" style="float: right; margin: 8px 0">
       <label class="screen-reader-text" for="stj-search">Search payment requests</label>
-      <input type="search" id="stj-search" name="search" [(ngModel)]="search" placeholder="Reference, ID or email">
+      <input type="search" id="stj-search" name="search" [(ngModel)]="search" placeholder="Name, reference or email">
       <button type="submit" class="button">Search</button>
     </form>
     <div style="clear: both"></div>
@@ -31,7 +31,7 @@ import {formatDate, statusClass, statusLabel} from './format';
     <table class="widefat striped" style="margin-top: 8px">
       <thead>
         <tr>
-          <th>Request</th><th>For</th><th>Reference</th><th class="stj-amount">Amount</th>
+          <th>Member</th><th>Payment for</th><th class="stj-amount">Amount</th>
           <th>Status</th><th>Created</th><th>By</th>
         </tr>
       </thead>
@@ -39,19 +39,19 @@ import {formatDate, statusClass, statusLabel} from './format';
         @if (data(); as d) {
           @for (r of d.items; track r.id) {
             <tr (click)="open.emit(r.id)" (keydown.enter)="open.emit(r.id)" tabindex="0">
-              <td><a [href]="'#/request/' + r.id"><strong>{{ r.public_id }}</strong></a></td>
+              <td><a [href]="'#/request/' + r.id"><strong>{{ r.display_name }}</strong></a>
+                @if (r.member_name && r.member_reference) { <span class="stj-sub">{{ r.member_reference }}</span> }</td>
               <td>{{ r.request_type_label }}</td>
-              <td>{{ r.member_reference }}</td>
               <td class="stj-amount">{{ r.amount_formatted }}</td>
               <td><span [class]="statusClass(r)">{{ statusLabel(r) }}</span></td>
               <td>{{ formatDate(r.created_at) }}</td>
               <td>{{ r.created_by }}</td>
             </tr>
           } @empty {
-            <tr><td colspan="7">No payment requests found.</td></tr>
+            <tr><td colspan="6">{{ search.trim() || status ? 'No payment requests match.' : 'No payment requests yet. Use “+ New payment request” to create the first one.' }}</td></tr>
           }
         } @else {
-          <tr><td colspan="7">Loading…</td></tr>
+          <tr><td colspan="6">Loading…</td></tr>
         }
       </tbody>
     </table>
@@ -81,9 +81,8 @@ export class RequestListComponent implements OnInit {
     {value: '', label: 'All'},
     {value: 'active', label: 'Awaiting payment'},
     {value: 'paid', label: 'Paid'},
-    {value: 'creating', label: 'Not confirmed'},
-    {value: 'failed', label: 'Failed'},
     {value: 'cancelled', label: 'Cancelled'},
+    {value: 'failed', label: 'Link not created'},
   ];
   status = '';
   search = '';

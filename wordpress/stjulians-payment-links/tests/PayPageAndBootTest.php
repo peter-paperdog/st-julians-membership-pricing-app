@@ -19,6 +19,20 @@ final class PayPageAndBootTest extends TestCase
         $this->assertNull($property->getValue(), 'Plugin::boot() built the service eagerly');
     }
 
+    public function testPaymentStaffRoleOnlyGetsPaymentLinksAndLandsThere(): void
+    {
+        Plugin::activate();
+        $role = get_role(Plugin::STAFF_ROLE);
+        $this->assertNotNull($role);
+        $this->assertTrue($role->has_cap('stj_manage_payment_links'));
+        $this->assertFalse($role->has_cap('edit_posts'));
+
+        $id = self::user('test-payment-staff', Plugin::STAFF_ROLE, true);
+        $editor = self::user('test-editor', 'editor', true);
+        $this->assertStringContainsString('page=stj-payment-links', apply_filters('login_redirect', admin_url(), '', get_userdata($id)));
+        $this->assertSame(admin_url(), apply_filters('login_redirect', admin_url(), '', get_userdata($editor)));
+    }
+
     public function testActiveTestModeRequestShowsPayButtonAndTestBanner(): void
     {
         $r = $this->service->create(self::form(), $this->staff);
@@ -26,6 +40,7 @@ final class PayPageAndBootTest extends TestCase
         $this->assertStringContainsString('Pay £925.00 securely', $html);
         $this->assertStringContainsString('Test mode', $html);
         $this->assertStringContainsString('M-1042', $html);
+        $this->assertStringContainsString('Jane Member', $html);
         $this->assertStringNotContainsString('member@example.test', $html, 'the pay page must not show the email');
         $this->assertStringNotContainsString($r->provider_url, $html, 'the checkout URL is only reached through ?go=1');
     }

@@ -45,7 +45,12 @@ export interface PaymentRequest {
   request_type: string;
   request_type_label: string;
   reference_label: string;
+  /** Optional membership number or booking reference ('' when none). */
   member_reference: string;
+  /** Who is paying ('' on requests made before names were recorded). */
+  member_name: string;
+  /** The name, or the reference for older requests without one. */
+  display_name: string;
   amount_pence: number;
   amount_formatted: string;
   currency: string;
@@ -118,6 +123,7 @@ export interface RequestList {
 
 export interface RequestForm {
   request_type: string;
+  member_name: string;
   member_reference: string;
   amount: string;
   email: string;
@@ -133,6 +139,7 @@ export interface Preview {
     request_type: string;
     request_type_label: string;
     reference_label: string;
+    member_name: string;
     member_reference: string;
     amount_pence: number;
     amount_formatted: string;

@@ -44,27 +44,47 @@ final class Repository
         return $row ? PaymentRequest::fromRow($row) : null;
     }
 
+    /**
+     * Requests for the same thing: the same type and reference, or, when there is no reference, the same
+     * type and member name (ignoring case and spacing) among requests without a reference.
+     *
+     * @return array{0: string, 1: array<int, string>}
+     */
+    private static function sameMember(string $type, string $reference, string $name): array
+    {
+        if ($reference !== '') {
+            return ['request_type = %s AND member_reference = %s', [$type, $reference]];
+        }
+        return ["request_type = %s AND member_reference = '' AND LOWER(member_name) = %s", [$type, self::nameKey($name)]];
+    }
+
+    /** A member name as stored for matching: single spaces, lower case. */
+    public static function nameKey(string $name): string
+    {
+        return strtolower(trim((string) preg_replace('/\s+/', ' ', $name)));
+    }
+
     /** @return PaymentRequest[] */
-    public function findOpenFor(string $type, string $reference): array
+    public function findOpenFor(string $type, string $reference, string $name = ''): array
     {
         global $wpdb;
+        [$where, $args] = self::sameMember($type, $reference, $name);
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT * FROM ' . Schema::requestsTable() . " WHERE request_type = %s AND member_reference = %s AND status IN ('creating','active','failed') ORDER BY id",
-            $type,
-            $reference
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE {$where} AND status IN ('creating','active','failed') ORDER BY id",
+            $args
         ));
         return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
     }
 
     /** @return PaymentRequest[] */
-    public function findRecentlyPaidFor(string $type, string $reference, int $days = 365): array
+    public function findRecentlyPaidFor(string $type, string $reference, string $name = '', int $days = 365): array
     {
         global $wpdb;
+        [$where, $args] = self::sameMember($type, $reference, $name);
+        $args[] = self::now(-$days * DAY_IN_SECONDS);
         $rows = $wpdb->get_results($wpdb->prepare(
-            'SELECT * FROM ' . Schema::requestsTable() . " WHERE request_type = %s AND member_reference = %s AND status = 'paid' AND paid_at >= %s ORDER BY id DESC",
-            $type,
-            $reference,
-            self::now(-$days * DAY_IN_SECONDS)
+            'SELECT * FROM ' . Schema::requestsTable() . " WHERE {$where} AND status = 'paid' AND paid_at >= %s ORDER BY id DESC",
+            $args
         ));
         return array_map([PaymentRequest::class, 'fromRow'], $rows ?: []);
     }
@@ -84,8 +104,8 @@ final class Repository
         }
         if (!empty($filters['search'])) {
             $like = '%' . $wpdb->esc_like($filters['search']) . '%';
-            $where[] = '(member_reference LIKE %s OR public_id LIKE %s OR email LIKE %s)';
-            array_push($args, $like, $like, $like);
+            $where[] = '(member_name LIKE %s OR member_reference LIKE %s OR public_id LIKE %s OR email LIKE %s)';
+            array_push($args, $like, $like, $like, $like);
         }
         $whereSql = implode(' AND ', $where);
         $limit = max(1, min(100, (int) ($filters['limit'] ?? 25)));
@@ -288,13 +308,13 @@ final class Repository
     /**
      * Refunds that succeeded or are on their way, recorded in [$fromUtc, $toUtc), with their request's fields.
      *
-     * @return object[] Refund rows plus public_id, request_type, member_reference, currency, provider_payment_ref.
+     * @return object[] Refund rows plus public_id, request_type, member_reference, member_name, currency, provider_payment_ref.
      */
     public function refundsBetween(string $fromUtc, string $toUtc, string $mode): array
     {
         global $wpdb;
         return $wpdb->get_results($wpdb->prepare(
-            'SELECT f.*, r.public_id, r.request_type, r.member_reference, r.currency, r.provider_payment_ref FROM ' . Schema::refundsTable() . ' f'
+            'SELECT f.*, r.public_id, r.request_type, r.member_reference, r.member_name, r.currency, r.provider_payment_ref FROM ' . Schema::refundsTable() . ' f'
             . ' JOIN ' . Schema::requestsTable() . " r ON r.id = f.request_id WHERE f.status IN ('succeeded','pending') AND f.created_at >= %s AND f.created_at < %s AND r.provider_mode = %s ORDER BY f.created_at, f.id",
             $fromUtc,
             $toUtc,

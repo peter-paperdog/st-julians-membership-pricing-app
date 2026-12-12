@@ -11,7 +11,7 @@ use StJulians\PaymentLinks\RequestType;
  * The page on the club website that members open from the email:
  *   https://www.stjulians.co.uk/?stj_pay=<token>
  * It shows what is being paid and forwards to the provider's hosted checkout only while the
- * request is active. It shows no personal data beyond the reference the member already knows.
+ * request is active. It shows no personal data beyond the name and reference the member already knows.
  */
 final class PayPage
 {
@@ -88,15 +88,20 @@ final class PayPage
     private static function details(PaymentRequest $r): string
     {
         $type = esc_html(RequestType::label($r->request_type));
-        $refLabel = esc_html(RequestType::referenceLabel($r->request_type));
-        $ref = esc_html($r->member_reference);
         $amount = esc_html(Money::format($r->amount_pence));
         $id = esc_html($r->public_id);
+        $rows = '';
+        if ($r->member_name !== '') {
+            $rows .= '<div class="row"><dt>Name</dt><dd>' . esc_html($r->member_name) . '</dd></div>';
+        }
+        if ($r->member_reference !== '') {
+            $rows .= '<div class="row"><dt>' . esc_html(RequestType::referenceLabel($r->request_type)) . '</dt><dd>' . esc_html($r->member_reference) . '</dd></div>';
+        }
 
         return <<<HTML
 <dl>
   <div class="row"><dt>Payment for</dt><dd>{$type}</dd></div>
-  <div class="row"><dt>{$refLabel}</dt><dd>{$ref}</dd></div>
+  {$rows}
   <div class="row"><dt>Payment request</dt><dd>{$id}</dd></div>
   <div class="row amount"><dt>Amount</dt><dd>{$amount} GBP</dd></div>
 </dl>
