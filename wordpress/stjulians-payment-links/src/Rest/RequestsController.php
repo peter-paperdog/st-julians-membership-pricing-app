@@ -135,7 +135,9 @@ final class RequestsController
     {
         return $this->handle(function () use ($request) {
             [$from, $to, $mode] = $this->reportParams($request);
-            return (new Report($this->service()->repository()))->summary($from, $to, $mode);
+            $report = new Report($this->service()->repository());
+            // The on-screen list of the period's payments and refunds (no member emails, as in the CSV).
+            return $report->summary($from, $to, $mode) + ['transactions' => $report->transactions($from, $to, $mode)];
         });
     }
 

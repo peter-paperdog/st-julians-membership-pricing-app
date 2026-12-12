@@ -17,6 +17,12 @@ function summary(): ReportSummary {
       row({request_type: 'booking_deposit', label: 'Booking deposit', outstanding: 1, outstanding_pence: 25000}),
     ],
     total: row({payments: 2, received_pence: 185000, refunds: 1, refunded_pence: 2500, net_pence: 182500, outstanding: 1, outstanding_pence: 25000}),
+    transactions: [
+      {at: '2026-12-03T10:00:00+00:00', kind: 'Payment', request_id: 3, public_id: 'STJ-1', type: 'Membership renewal', name: 'Ann Lee',
+        reference: 'M-1', amount_pence: 92500, status: 'Part refunded', note: ''},
+      {at: '2026-12-04T10:00:00+00:00', kind: 'Refund', request_id: 3, public_id: 'STJ-1', type: 'Membership renewal', name: 'Ann Lee',
+        reference: 'M-1', amount_pence: -2500, status: 'Refunded', note: 'Requested by the member'},
+    ],
   };
 }
 
@@ -70,6 +76,8 @@ describe('ReportComponent', () => {
     expect(text).toContain('£1,825.00');
     expect(text).toContain('1 · £250.00');
     expect(text).toContain('Test payments: no real money');
+    expect(text).toContain('Ann Lee');
+    expect(text).toContain('Refunded (Requested by the member)');
   });
 
   it('downloads the CSV the server built', () => {

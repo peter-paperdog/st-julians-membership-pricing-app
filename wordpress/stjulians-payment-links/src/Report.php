@@ -107,6 +107,7 @@ final class Report
             $out[] = [
                 'at' => (string) $r->paid_at,
                 'kind' => 'Payment',
+                'request_id' => $r->id,
                 'public_id' => $r->public_id,
                 'type' => RequestType::label($r->request_type),
                 'name' => $r->member_name,
@@ -124,6 +125,7 @@ final class Report
             $out[] = [
                 'at' => (string) $f->created_at,
                 'kind' => 'Refund',
+                'request_id' => (int) $f->request_id,
                 'public_id' => (string) $f->public_id,
                 'type' => RequestType::label((string) $f->request_type),
                 'name' => (string) ($f->member_name ?? ''),

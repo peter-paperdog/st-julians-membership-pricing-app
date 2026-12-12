@@ -55,6 +55,8 @@ final class PayPageAndBootTest extends TestCase
     {
         $r = $this->service->create(self::form(), $this->staff);
         $this->assertStringContainsString('Payment received', PayPage::body($this->withRow($r, ['status' => PaymentRequest::STATUS_PAID])));
+        $this->assertStringNotContainsString('receipt', PayPage::body($this->withRow($r, ['status' => PaymentRequest::STATUS_PAID, 'email' => null])));
+        $this->assertStringContainsString('A receipt is on its way', PayPage::body($this->withRow($r, ['status' => PaymentRequest::STATUS_PAID, 'email' => 'member@example.test'])));
         $this->assertStringContainsString('no longer active', PayPage::body($this->withRow($r, ['status' => PaymentRequest::STATUS_CANCELLED])));
         $this->assertStringContainsString('not ready yet', PayPage::body($this->withRow($r, ['status' => PaymentRequest::STATUS_CREATING])));
         foreach ([PaymentRequest::STATUS_PAID, PaymentRequest::STATUS_CANCELLED, PaymentRequest::STATUS_CREATING] as $status) {

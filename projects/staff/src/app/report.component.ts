@@ -2,7 +2,7 @@ import {Component, Input, OnInit, inject, signal, ChangeDetectionStrategy} from 
 import {FormsModule} from '@angular/forms';
 import {ApiService} from './api.service';
 import {ReportSummary, StaffConfig} from './models';
-import {pounds} from './format';
+import {formatDate, pounds} from './format';
 
 export type Preset = 'this_month' | 'last_month' | 'this_year' | 'last_year' | 'custom';
 
@@ -36,7 +36,6 @@ export function presetRange(preset: Exclude<Preset, 'custom'>, today: Date = new
   imports: [FormsModule],
   changeDetection: ChangeDetectionStrategy.Eager,
   template: `
-    <p><a href="#/">← All payment requests</a></p>
     <div class="stj-card">
       <h2>Report</h2>
       <form class="stj-fields stj-fields--bar" (ngSubmit)="load()">
@@ -121,6 +120,30 @@ export function presetRange(preset: Exclude<Preset, 'custom'>, today: Date = new
         </div>
         @if (notice()) { <div class="notice notice-success inline" role="status"><p>{{ notice() }}</p></div> }
       </div>
+
+      <div class="stj-card">
+        <h2>Payments and refunds</h2>
+        @if (s.transactions.length) {
+          <table class="widefat striped">
+            <thead>
+              <tr><th>Date</th><th>Member</th><th>Payment for</th><th class="stj-amount">Amount</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              @for (t of s.transactions; track $index) {
+                <tr (click)="open(t.request_id)" (keydown.enter)="open(t.request_id)" tabindex="0">
+                  <td>{{ formatDate(t.at) }}</td>
+                  <td><a [href]="'#/request/' + t.request_id">{{ t.name || t.reference || t.public_id }}</a></td>
+                  <td>{{ t.type }}</td>
+                  <td class="stj-amount">{{ t.amount_pence < 0 ? '−' + pounds(-t.amount_pence) : pounds(t.amount_pence) }}</td>
+                  <td>{{ t.kind === 'Refund' ? t.status + (t.note ? ' (' + t.note + ')' : '') : t.status }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <p class="stj-muted">No payments or refunds in this period.</p>
+        }
+      </div>
     }
   `,
 })
@@ -132,6 +155,11 @@ export class ReportComponent implements OnInit {
   readonly error = signal('');
   readonly notice = signal('');
   readonly busy = signal(false);
+  readonly formatDate = formatDate;
+
+  open(id: number): void {
+    location.hash = '#/request/' + id;
+  }
 
   preset: Preset = 'this_month';
   from = '';

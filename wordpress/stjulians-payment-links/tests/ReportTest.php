@@ -100,6 +100,11 @@ final class ReportTest extends TestCase
             $this->assertSame(200, $summary->get_status());
             $this->assertSame('test', $summary->get_data()['mode'], 'defaults to the configured provider mode');
             $this->assertSame('no-store', $summary->get_headers()['Cache-Control']);
+            $listed = $summary->get_data()['transactions'];
+            $this->assertCount(1, $listed, 'the screen lists the period\'s payments');
+            $this->assertSame('Payment', $listed[0]['kind']);
+            $this->assertIsInt($listed[0]['request_id']);
+            $this->assertStringNotContainsString('@', wp_json_encode($listed), 'no member email addresses');
 
             $export = $this->rest('/reports/export', $params)->get_data();
             $this->assertSame(1, $export['rows']);

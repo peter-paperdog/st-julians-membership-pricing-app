@@ -176,6 +176,21 @@ export interface ReportSummary {
   mode: 'live' | 'test';
   rows: ReportRow[];
   total: ReportRow;
+  /** The period's payments and refunds, oldest first (refunds negative). */
+  transactions: ReportTransaction[];
+}
+
+export interface ReportTransaction {
+  at: string;
+  kind: 'Payment' | 'Refund';
+  request_id: number;
+  public_id: string;
+  type: string;
+  name: string;
+  reference: string;
+  amount_pence: number;
+  status: string;
+  note: string;
 }
 
 export interface DashboardData {

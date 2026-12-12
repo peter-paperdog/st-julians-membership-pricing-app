@@ -45,18 +45,19 @@ interface Breakdown {
           </select>
         </div>
         <div class="stj-field">
-          <label for="stj-fee-adults">Adults</label>
+          <label for="stj-fee-adults">Adults <span class="stj-sub-inline">18–64</span></label>
           <select id="stj-fee-adults" name="fee_adults" [(ngModel)]="adults">@for (n of grownUps; track n) { <option [ngValue]="n">{{ n }}</option> }</select>
         </div>
         <div class="stj-field">
-          <label for="stj-fee-seniors">Seniors</label>
+          <label for="stj-fee-seniors">Seniors <span class="stj-sub-inline">65+</span></label>
           <select id="stj-fee-seniors" name="fee_seniors" [(ngModel)]="seniors">@for (n of grownUps; track n) { <option [ngValue]="n">{{ n }}</option> }</select>
         </div>
         <div class="stj-field">
-          <label for="stj-fee-children">Children</label>
+          <label for="stj-fee-children">Children <span class="stj-sub-inline">3–17</span></label>
           <select id="stj-fee-children" name="fee_children" [(ngModel)]="children">@for (n of kids; track n) { <option [ngValue]="n">{{ n }}</option> }</select>
         </div>
       </div>
+      <p class="stj-muted stj-fee-note">Children under 3 are free: don't count them.</p>
 
       @if (type === 'full') {
         <div class="stj-option">

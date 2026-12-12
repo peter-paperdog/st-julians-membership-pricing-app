@@ -45,7 +45,7 @@ import {formatDate, pounds} from './format';
             <span class="stj-muted">None in the next 3 days</span>
           }
         </div>
-        <div class="stj-tile">
+        <div class="stj-tile stj-tile--wide">
           <span class="stj-tile-label">Latest payments</span>
           @for (r of d.recent_paid; track r.id) {
             <span><a [href]="'#/request/' + r.id" (click)="go($event, r.id)">{{ r.display_name }}</a> {{ r.amount_formatted }}

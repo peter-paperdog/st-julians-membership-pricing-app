@@ -35,6 +35,13 @@ final class AdminPage
                 remove_menu_page('index.php');
             }
         });
+        // "WordPress x.y is available! Please notify the site administrator": not for payments-only staff.
+        add_action('admin_head', static function (): void {
+            if (Plugin::isPaymentsOnly(wp_get_current_user())) {
+                remove_action('admin_notices', 'update_nag', 3);
+                remove_action('network_admin_notices', 'update_nag', 3);
+            }
+        });
         // The WordPress dashboard means nothing to payments-only staff: send them to Payment links.
         add_action('load-index.php', static function (): void {
             if (Plugin::isPaymentsOnly(wp_get_current_user())) {

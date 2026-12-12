@@ -113,7 +113,7 @@ year, or any dates): payments received, refunds, net, and what is still unpaid n
 day they were paid, refunds on the day they were made (for refunds made in the Stripe Dashboard: the day the
 plugin found them). Live and test payments are never mixed; the report shows the configured mode by default.
 
-"Download CSV" gives one row per payment and refund (refunds negative) for the accounts: UTF-8 with BOM so
+Below the totals the screen lists each payment and refund of the period, linked to its request. "Download CSV" gives one row per payment and refund (refunds negative) for the accounts: UTF-8 with BOM so
 Excel shows £ correctly, UK times, no member email addresses, and text cells that could run as a spreadsheet
 formula are prefixed with an apostrophe. Every export is recorded in the audit log. Payments of the wrong
 amount are not in the report (they are not marked paid); they reach staff as alerts.

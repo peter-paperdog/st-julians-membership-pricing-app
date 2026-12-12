@@ -90,7 +90,13 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly created = signal<Created | null>(null);
 
   private readonly onHash = () => this.zone.run(() => {
-    this.route.set(parseHash(location.hash));
+    const route = parseHash(location.hash);
+    if (route.view !== 'detail' || route.id !== this.created()?.id) {
+      this.created.set(null);
+    }
+    this.route.set(route);
+    // The clicked tab or link keeps focus (and its ring) otherwise, though the page below has changed.
+    (document.activeElement as HTMLElement | null)?.blur?.();
     window.scrollTo(0, 0);
   });
 

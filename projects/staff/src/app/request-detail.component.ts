@@ -44,6 +44,7 @@ import {Created} from './new-request.component';
           }
           <tr><th>Amount</th><td><strong>{{ r.amount_formatted }}</strong></td></tr>
           @if (feeBasis(r); as basis) { <tr><th>Worked out</th><td>{{ basis }}</td></tr> }
+          @if (r.secretary_approved) { <tr><th>Approval</th><td>Club Secretary approved</td></tr> }
           <tr><th>Member's email</th><td>{{ r.email ?? '(none)' }}</td></tr>
           <tr><th>Created</th><td>{{ formatDate(r.created_at) }} by {{ r.created_by ?? 'unknown' }}</td></tr>
           @if (r.paid_at) { <tr><th>Paid</th><td>{{ formatDate(r.paid_at) }}</td></tr> }
@@ -222,7 +223,19 @@ export class RequestDetailComponent implements OnChanges, OnDestroy {
     this.load();
   }
 
+  /** Coming back to the tab: show what changed meanwhile (the member may have paid). */
+  private readonly onVisible = () => {
+    if (document.visibilityState === 'visible' && this.r()?.status === 'active' && !this.busy()) {
+      this.refreshQuietly();
+    }
+  };
+
+  constructor() {
+    document.addEventListener('visibilitychange', this.onVisible);
+  }
+
   ngOnDestroy(): void {
+    document.removeEventListener('visibilitychange', this.onVisible);
     clearTimeout(this.poll);
   }
 
@@ -243,7 +256,29 @@ export class RequestDetailComponent implements OnChanges, OnDestroy {
     // A creation attempt still holding its lock settles within seconds: check again shortly.
     if (r.status === 'creating' && !r.unconfirmed) {
       this.poll = setTimeout(() => this.load(), 3000);
+    } else if (r.status === 'active' && !r.expired) {
+      // Staff often keep the page open while the member pays: follow the webhook's update.
+      this.poll = setTimeout(() => this.refreshQuietly(), 15000);
     }
+  }
+
+  /** Reload without touching the messages, and say so when the member has paid meanwhile. */
+  private refreshQuietly(): void {
+    if (this.busy() || this.confirmCancel() || document.visibilityState !== 'visible') {
+      this.poll = setTimeout(() => this.refreshQuietly(), 15000);
+      return;
+    }
+    const before = this.r()?.status;
+    this.api.get(this.id).subscribe({
+      next: r => {
+        this.show(r);
+        if (before === 'active' && r.status === 'paid') {
+          this.flashDone.set(true);
+          this.notice.set('Payment received. The member has paid.');
+        }
+      },
+      error: () => this.poll = setTimeout(() => this.refreshQuietly(), 15000),
+    });
   }
 
   run(action: RequestAction): void {

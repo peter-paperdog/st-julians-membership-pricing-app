@@ -3,6 +3,7 @@
 namespace StJulians\PaymentLinks\PublicPage;
 
 use StJulians\PaymentLinks\Money;
+use StJulians\PaymentLinks\Notifier;
 use StJulians\PaymentLinks\PaymentRequest;
 use StJulians\PaymentLinks\PaymentRequestService;
 use StJulians\PaymentLinks\RequestType;
@@ -77,7 +78,9 @@ final class PayPage
                     . '<p class="note">You will be taken to our payment provider\'s secure page to pay by card. The club never sees or stores your card details. This link can be used for one payment only'
                     . ($r->expires_at ? ' and is valid until ' . esc_html(self::date($r->expires_at)) : '') . '.</p>';
             case PaymentRequest::STATUS_PAID:
-                return "<div class=\"tick\" aria-hidden=\"true\">✓</div><h1>Payment received</h1>{$details}<p class=\"status ok\">Thank you. This payment has been received, so there is nothing more to pay.</p>";
+                return "<div class=\"tick\" aria-hidden=\"true\">✓</div><h1>Payment received</h1>{$details}<p class=\"status ok\">Thank you. This payment has been received, so there is nothing more to pay."
+                    . ($r->email && Notifier::memberReceiptsEnabled() ? ' A receipt is on its way to your email address.' : '')
+                    . ' If you have any questions, please contact the club office.</p>';
             case PaymentRequest::STATUS_CREATING:
                 return "<h1>Payment request</h1>{$details}<p class=\"status\">This payment link is not ready yet. Please try again in a few minutes or contact the club office.</p>";
             default:
