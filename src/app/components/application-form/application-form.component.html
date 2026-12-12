@@ -1,126 +1,209 @@
-<h1 class="header">Please fill out the membership application form below to apply for a <span>{{ membership?.name }}
-  membership</span>
-</h1>
+@if (!membership) {
+  <section class="intro">
+    <h2>Start with the membership calculator</h2>
+    <p>The application form is filled in from the household you choose in the calculator, so that the right
+      fees go on it.</p>
+    <a mat-raised-button class="primary" routerLink="/">Open the calculator</a>
+    <p>Or <a [href]="config.applicationFormPdf" target="_blank" rel="noopener">download the blank application
+      form</a> (PDF) and fill it in by hand.</p>
+  </section>
+} @else if (application) {
+  <section class="intro no-print">
+    <h2>Your application is ready to print</h2>
+    <ol>
+      <li>Print it, or save it as a PDF and print it later.</li>
+      <li>Sign it{{ application.grownUps.length > 1 ? ' (both members)' : '' }}, and ask your proposer and
+        seconder to sign it.</li>
+      <li>Send it to the Club Secretary, {{ config.clubAddress }}.</li>
+    </ol>
+    <p>Please send no money now: the Club Secretary will be in touch when a place is available.</p>
+    <div class="actions">
+      <button type="button" mat-raised-button class="primary" (click)="print()">Print</button>
+      <button type="button" mat-button (click)="edit()">Change details</button>
+    </div>
+  </section>
+  <app-application-sheet [application]="application"></app-application-sheet>
+} @else {
+  <section class="summary">
+    <h2>{{ membership.name }} membership</h2>
+    <dl>
+      <dt>Entrance fee</dt>
+      <dd>{{ costs!.entrance_fee ? (costs!.entrance_fee | currencyFormatter) : 'None' }}</dd>
+      <dt>Annual subscription</dt>
+      <dd>
+        @if (costs!.annual_cost_original) {
+          <s>{{ costs!.annual_cost_original | currencyFormatter }}</s>
+        }
+        {{ costs!.annual_cost | currencyFormatter }}
+      </dd>
+    </dl>
+    <p>{{ config.priceYear }} prices. The Club Secretary confirms the fees{{ costs!.annual_cost_original ?
+      ', including the country rate,' : '' }} when a place is offered. <a routerLink="/">Change the household</a></p>
+  </section>
 
-<form [formGroup]="applicationForm" (ngSubmit)="onSubmit()" *ngIf="membership">
-  <div class="form-group" *ngFor="let index of getMemberArray(membership.adults)">
-    <h2>{{ index === 1 ? 'Primary member' : 'Joint member' }} data</h2>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Title</mat-label>
-        <mat-select formControlName="title">
-          <mat-option *ngFor="let title of titles" [value]="title">{{ title }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Firstname</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Lastname</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
+  <form [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+    <ng-container formArrayName="grownUps">
+      @for (member of grownUps.controls; track member; let i = $index) {
+        <fieldset [formGroupName]="i">
+          <legend>{{ i === 0 ? 'Primary member' : 'Joint member' }}
+            <span>({{ kindLabel(member.value.kind) }})</span></legend>
+          <div class="fields">
+            <mat-form-field class="narrow">
+              <mat-label>Title</mat-label>
+              <mat-select formControlName="title">
+                @for (title of titles; track title) {
+                  <mat-option [value]="title">{{ title }}</mat-option>
+                }
+              </mat-select>
+              <mat-error>{{ message(member.get('title')) }}</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>First name</mat-label>
+              <input matInput formControlName="firstName" autocomplete="given-name">
+              <mat-error>{{ message(member.get('firstName')) }}</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Last name</mat-label>
+              <input matInput formControlName="lastName" autocomplete="family-name">
+              <mat-error>{{ message(member.get('lastName')) }}</mat-error>
+            </mat-form-field>
+          </div>
+          <div class="fields">
+            <mat-form-field>
+              <mat-label>Date of birth</mat-label>
+              <input matInput type="date" formControlName="dateOfBirth">
+              <mat-error>{{ message(member.get('dateOfBirth')) }}</mat-error>
+            </mat-form-field>
+            <mat-form-field>
+              <mat-label>Mobile{{ i === 0 ? '' : ' (optional)' }}</mat-label>
+              <input matInput type="tel" formControlName="mobile" autocomplete="tel">
+              <mat-error>{{ message(member.get('mobile')) }}</mat-error>
+            </mat-form-field>
+          </div>
+          <div class="fields">
+            <mat-form-field>
+              <mat-label>Email{{ i === 0 ? '' : ' (optional)' }}</mat-label>
+              <input matInput type="email" formControlName="email" autocomplete="email">
+              <mat-error>{{ message(member.get('email')) }}</mat-error>
+            </mat-form-field>
+          </div>
+        </fieldset>
+      }
+    </ng-container>
+
+    @for (child of children.controls; track child; let i = $index) {
+        <fieldset>
+          <legend>Child {{ i + 1 }} <span>({{ kindLabel('child') }})</span></legend>
+          <ng-container *ngTemplateOutlet="childFields; context: {$implicit: child}"></ng-container>
+        </fieldset>
+    }
+
+    <fieldset>
+      <legend>Children under 3 <span>(free, but please list them)</span></legend>
+      @for (infant of infants.controls; track infant; let i = $index) {
+        <div class="infant">
+          <ng-container *ngTemplateOutlet="childFields; context: {$implicit: infant}"></ng-container>
+          <button type="button" mat-button (click)="removeInfant(i)">Remove</button>
+        </div>
+      }
+      @if (canAddInfant) {
+        <button type="button" mat-button (click)="addInfant()">Add a child under 3</button>
+      } @else if (!infants.length) {
+        <p class="note">The household already has the most children a membership covers.</p>
+      }
+    </fieldset>
+
+    @if (membership.nanny) {
+      <fieldset formGroupName="nanny">
+        <legend>Nanny</legend>
+        <div class="fields">
+          <mat-form-field>
+            <mat-label>Name</mat-label>
+            <input matInput formControlName="name">
+            <mat-error>{{ message(form.get('nanny.name')) }}</mat-error>
+          </mat-form-field>
+          <mat-form-field>
+            <mat-label>Date of birth</mat-label>
+            <input matInput type="date" formControlName="dateOfBirth">
+            <mat-error>{{ message(form.get('nanny.dateOfBirth')) }}</mat-error>
+          </mat-form-field>
+        </div>
+      </fieldset>
+    }
+
+    <fieldset>
+      <legend>Address</legend>
+      <div class="fields">
+        <mat-form-field>
+          <mat-label>Address</mat-label>
+          <textarea matInput rows="3" formControlName="address" autocomplete="street-address"></textarea>
+          <mat-error>{{ message(form.get('address')) }}</mat-error>
+        </mat-form-field>
+      </div>
+      <div class="fields">
+        <mat-form-field class="narrow">
+          <mat-label>Postcode</mat-label>
+          <input matInput formControlName="postcode" maxlength="8" autocomplete="postal-code"
+            autocapitalize="characters" spellcheck="false">
+          @if (postcodeChanged) {
+            <mat-hint>The fees were worked out for another postcode; the Club Secretary will check them.</mat-hint>
+          }
+          <mat-error>{{ message(form.get('postcode')) }}</mat-error>
+        </mat-form-field>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Proposer and seconder <span>(optional here: they sign the printed form)</span></legend>
+      <div class="fields">
+        <mat-form-field>
+          <mat-label>Proposer's name</mat-label>
+          <input matInput formControlName="proposer">
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Seconder's name</mat-label>
+          <input matInput formControlName="seconder">
+        </mat-form-field>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <mat-checkbox formControlName="agreeRules">I/We agree to abide by the
+        <a [href]="config.clubRulesUrl" target="_blank" rel="noopener">club rules</a>.</mat-checkbox>
+      @if (form.controls.agreeRules.invalid && form.controls.agreeRules.touched) {
+        <p class="error">Please agree to the club rules to apply.</p>
+      }
+      <p class="note">These details are not sent anywhere from this page: they go on the form you print and
+        send to the Club Secretary. The club uses them to consider your application and to run your membership;
+        see the <a [href]="config.privacyPolicyUrl" target="_blank" rel="noopener">privacy policy</a>.</p>
+    </fieldset>
+
+    @if (submitted && form.invalid) {
+      <p class="error" role="alert">Please correct the fields marked above.</p>
+    }
+    <div class="actions">
+      <button type="submit" mat-raised-button class="primary">Prepare the form to print</button>
+      <a [href]="config.applicationFormPdf" target="_blank" rel="noopener">or download the blank form (PDF)</a>
     </div>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Date of Birth</mat-label>
-        <input type="date" matInput required>
-      </mat-form-field>
-    </div>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Mobile</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Email</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-    </div>
+  </form>
+}
+
+<ng-template #childFields let-child>
+  <div class="fields" [formGroup]="child">
+    <mat-form-field>
+      <mat-label>First name</mat-label>
+      <input matInput formControlName="firstName">
+      <mat-error>{{ message(child.get('firstName')) }}</mat-error>
+    </mat-form-field>
+    <mat-form-field>
+      <mat-label>Last name</mat-label>
+      <input matInput formControlName="lastName">
+      <mat-error>{{ message(child.get('lastName')) }}</mat-error>
+    </mat-form-field>
+    <mat-form-field class="narrow">
+      <mat-label>Date of birth</mat-label>
+      <input matInput type="date" formControlName="dateOfBirth">
+      <mat-error>{{ message(child.get('dateOfBirth')) }}</mat-error>
+    </mat-form-field>
   </div>
-  <div class="form-group" *ngFor="let index of getMemberArray(membership.seniors)">
-    <h2>{{ index === 0 && membership.adults === 0 ? 'Primary member' : 'Joint member' }} data</h2>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Title</mat-label>
-        <mat-select formControlName="title">
-          <mat-option *ngFor="let title of titles" [value]="title">{{ title }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Firstname</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Lastname</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-    </div>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Date of Birth</mat-label>
-        <input type="date" matInput required>
-      </mat-form-field>
-    </div>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Mobile</mat-label>
-        <input type="text" matInput>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Email</mat-label>
-        <input type="text" matInput>
-      </mat-form-field>
-    </div>
-  </div>
-  <div class="form-group" *ngFor="let index of getMemberArray(membership!.children)">
-    <h2>{{ membership?.getOrdinalSuffix(index) }} child data</h2>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Title</mat-label>
-        <mat-select formControlName="title">
-          <mat-option *ngFor="let title of titles" [value]="title">{{ title }}</mat-option>
-        </mat-select>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Firstname</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Lastname</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-    </div>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Date of Birth</mat-label>
-        <input type="date" matInput required>
-      </mat-form-field>
-    </div>
-  </div>
-  <hr>
-  <div class="form-group">
-    <h2>Contact details</h2>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Postcode</mat-label>
-        <input type="text" matInput [value]="membership!.postcode" required>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Telephone</mat-label>
-        <input type="phone" matInput required>
-      </mat-form-field>
-    </div>
-    <div class="fields">
-      <mat-form-field>
-        <mat-label>Address</mat-label>
-        <input type="text" matInput required>
-      </mat-form-field>
-    </div>
-    <div class="fields">
-      <button type="button" mat-raised-button color="white">Download form</button>
-      <button type="submit" mat-raised-button color="white">Submit form</button>
-    </div>
-  </div>
-</form>
-{{applicationForm.getRawValue()|json}}
+</ng-template>

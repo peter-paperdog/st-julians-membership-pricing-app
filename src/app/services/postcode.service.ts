@@ -13,7 +13,7 @@ export class PostcodeService {
 
   // Query a postcode
   getPostcode(postcode: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/postcodes/${postcode}`)
+    return this.http.get(`${this.apiUrl}/postcodes/${encodeURIComponent(postcode)}`)
       .pipe(
         catchError(this.handleError)
       );

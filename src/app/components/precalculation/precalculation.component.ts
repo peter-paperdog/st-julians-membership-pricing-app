@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import {Costs} from "../../models/costs";
 import {FormControl, FormGroup, Validators} from "@angular/forms";
 import {PostcodeService} from "../../services/postcode.service";
@@ -8,18 +8,23 @@ import {nannyRequiredIfChildrenNotZero} from "../../validators/nannyRequiredIfCh
 import {ukPostcodeValidator} from "../../validators/ukPostcodeValidator";
 import {AppConfig} from "../../app-config";
 import {Membership} from "../../models/membership";
+import {COUNTRY_DISTANCE_MILES} from "../../pricing/membership-pricing";
 import {ActivatedRoute, Router} from "@angular/router";
 import {TitleService} from "../../services/title.service";
 @Component({
   selector: 'app-precalculation',
   templateUrl: './precalculation.component.html',
-  styleUrl: './precalculation.component.scss'
+  styleUrl: './precalculation.component.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  standalone: false
 })
 export class PrecalculationComponent {
   costs: Costs | undefined;
   membership: Membership | undefined;
   membershipForm: FormGroup;
   childrenCounts = [0, 1, 2, 3, 4]; // Array to store the number of children options
+  readonly countryMiles = COUNTRY_DISTANCE_MILES;
+  readonly applicationFormPdf = AppConfig.applicationFormPdf;
 
   constructor(private route: ActivatedRoute, private titleService: TitleService, private postcodeSrv: PostcodeService, private distanceService: DistanceService, private MembershipSrv: MembershipService, private router: Router) {
     this.membershipForm = new FormGroup({
@@ -68,13 +73,17 @@ export class PrecalculationComponent {
     });
 
     this.membershipForm.get('postcode')?.valueChanges.subscribe((postcode) => {
-      if (postcode) {
-        const uppercasePostcode = postcode.toUpperCase();
-        this.membershipForm.get('postcode')?.setValue(uppercasePostcode, {emitEvent: false});
+      if (!postcode) {
+        return;
+      }
+      // Capitals and single spaces as people type; "tn15  6aa" shows as "TN15 6AA".
+      const tidy = postcode.toUpperCase().replace(/\s+/g, ' ').trimStart();
+      if (tidy !== postcode) {
+        this.membershipForm.get('postcode')?.setValue(tidy, {emitEvent: false});
       }
 
       if (this.membershipForm.get('postcode')?.valid) {
-        this.handleValidPostcode(postcode.toUpperCase());
+        this.handleValidPostcode(tidy.replace(/\s/g, ''));
       }
     })
     /*

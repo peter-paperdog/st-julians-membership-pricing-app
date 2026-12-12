@@ -1,0 +1,121 @@
+<article class="sheet">
+  <header>
+    <h1>St Julians Club</h1>
+    <p>Application for membership {{ config.priceYear }}</p>
+  </header>
+
+  <section>
+    <h2>Membership</h2>
+    <table>
+      <tr>
+        <th>Membership</th>
+        <td class="sentence">{{ application.membershipName }}</td>
+      </tr>
+      <tr>
+        <th>Entrance fee</th>
+        <td>{{ application.entranceFee ? (application.entranceFee | currencyFormatter) :
+          (application.pastMember ? 'None (past member)' : 'None') }}</td>
+      </tr>
+      <tr>
+        <th>Annual subscription</th>
+        <td>{{ application.annualCost | currencyFormatter }}
+          @if (application.annualCostOriginal) {
+            (country rate; full rate {{ application.annualCostOriginal | currencyFormatter }})
+          }
+        </td>
+      </tr>
+    </table>
+    <p class="small">{{ config.priceYear }} prices, confirmed by the Club Secretary when a place is offered.
+      <strong>Please send no remittance.</strong></p>
+  </section>
+
+  <section>
+    <h2>Members</h2>
+    <table>
+      <tr>
+        <th></th><th>Name</th><th>Date of birth</th><th>Mobile</th><th>Email</th>
+      </tr>
+      @for (member of application.grownUps; track $index) {
+        <tr>
+          <td>{{ $index + 1 }}{{ member.kind === 'senior' ? ' (senior)' : '' }}</td>
+          <td>{{ member.title }} {{ member.firstName }} {{ member.lastName }}</td>
+          <td>{{ member.dateOfBirth | date: 'dd/MM/yyyy' }}</td>
+          <td>{{ member.mobile }}</td>
+          <td>{{ member.email }}</td>
+        </tr>
+      }
+    </table>
+  </section>
+
+  @if (application.children.length || application.infants.length) {
+    <section>
+      <h2>Children</h2>
+      <table>
+        <tr>
+          <th></th><th>Name</th><th>Date of birth</th>
+        </tr>
+        @for (child of application.children; track $index) {
+          <tr>
+            <td>{{ $index + 1 }}</td>
+            <td>{{ child.firstName }} {{ child.lastName }}</td>
+            <td>{{ child.dateOfBirth | date: 'dd/MM/yyyy' }}</td>
+          </tr>
+        }
+        @for (child of application.infants; track $index) {
+          <tr>
+            <td>Under 3</td>
+            <td>{{ child.firstName }} {{ child.lastName }}</td>
+            <td>{{ child.dateOfBirth | date: 'dd/MM/yyyy' }}</td>
+          </tr>
+        }
+      </table>
+    </section>
+  }
+
+  @if (application.nanny; as nanny) {
+    <section>
+      <h2>Nanny</h2>
+      <p>{{ nanny.name }}, born {{ nanny.dateOfBirth | date: 'dd/MM/yyyy' }}</p>
+    </section>
+  }
+
+  <section>
+    <h2>Address</h2>
+    <p class="address">{{ application.address }}<br>{{ application.postcode }}</p>
+  </section>
+
+  <section class="signatures">
+    <h2>Declaration</h2>
+    <p>I/We agree to abide by the club rules.</p>
+    @for (member of application.grownUps; track $index) {
+      <div class="sign">
+        <span>Signed</span><span class="line"></span>
+        <span>{{ member.firstName }} {{ member.lastName }}</span>
+        <span>Date</span><span class="line short"></span>
+      </div>
+    }
+  </section>
+
+  <section class="signatures">
+    <h2>Proposer and seconder</h2>
+    @for (role of [{label: 'Proposer', name: application.proposer}, {label: 'Seconder', name: application.seconder}]; track role.label) {
+      <div class="sign">
+        <span>{{ role.label }}</span><span class="line"></span>
+        <span>Name in block letters</span>
+        @if (role.name) {
+          <span class="block">{{ role.name | uppercase }}</span>
+        } @else {
+          <span class="line"></span>
+        }
+      </div>
+    }
+  </section>
+
+  <footer>
+    <p>Please send this form to the Club Secretary, {{ config.clubAddress }}
+      ({{ config.clubSecretaryEmail }}). Please send no remittance: the Club Secretary will be in touch when a
+      place is available.</p>
+    <p class="small">The club uses the details on this form to consider your application and, if you join, to
+      run your membership. Its privacy policy is at {{ config.privacyPolicyUrl }}.</p>
+  </footer>
+</article>
