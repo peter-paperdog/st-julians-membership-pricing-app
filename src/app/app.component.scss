@@ -73,3 +73,21 @@ main {
   }
 
 }
+
+/* The application form prints only its sheet: no header, footer or page colours. */
+@media print {
+  header, footer {
+    display: none;
+  }
+
+  .wrapper {
+    background: none;
+    color: black !important;
+    min-height: 0;
+  }
+
+  main {
+    padding: 0;
+    max-width: none;
+  }
+}

@@ -1,35 +1,25 @@
 import { TestBed } from '@angular/core/testing';
-import { RouterTestingModule } from '@angular/router/testing';
+import { provideRouter, RouterOutlet } from '@angular/router';
 import { AppComponent } from './app.component';
+import { TitleService } from './services/title.service';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        RouterTestingModule
-      ],
-      declarations: [
-        AppComponent
-      ],
+      imports: [RouterOutlet],
+      declarations: [AppComponent],
+      providers: [provideRouter([])],
     }).compileComponents();
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
-  });
-
-  it(`should have as title 'st-julians-membership-pricing-app'`, () => {
-    const fixture = TestBed.createComponent(AppComponent);
-    const app = fixture.componentInstance;
-    expect(app.title).toEqual('st-julians-membership-pricing-app');
-  });
-
-  it('should render title', () => {
+  it('shows the page title from the TitleService in the header', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, st-julians-membership-pricing-app');
+    const heading = () => (fixture.nativeElement as HTMLElement).querySelector('h1')?.textContent;
+    expect(heading()).toBe('Pricing Calculator');
+
+    TestBed.inject(TitleService).changeTitle('Membership Application');
+    fixture.detectChanges();
+    expect(heading()).toBe('Membership Application');
   });
 });

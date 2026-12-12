@@ -1,40 +1,141 @@
-h1.header {
+:host {
+  display: block;
+  width: 100%;
+  font-family: "Montserrat", sans-serif;
+  font-size: 16px;
+}
+
+h2 {
+  font-family: "EB Garamond", serif;
+  font-size: 28px;
+  margin: 0 0 12px;
+}
+
+.summary h2 {
+  text-transform: uppercase;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  margin: 0 0 8px;
+
+  dt, dd {
+    border-bottom: 1px solid white;
+    padding: 10px 0;
+    margin: 0;
+  }
+
+  dd {
+    font-family: "EB Garamond", serif;
+    font-size: 22px;
+    text-align: right;
+  }
+
+  s {
+    color: rgba(255, 255, 255, 0.6);
+    margin-right: 8px;
+  }
+}
+
+.summary p, .note {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+fieldset {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.4);
+  margin: 24px 0 0;
+  padding: 16px 0 0;
+}
+
+legend {
+  font-weight: 600;
+  padding-right: 8px;
+
   span {
-    text-transform: uppercase;
-    font-weight: bold;
+    font-weight: 400;
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.7);
   }
 }
 
-.form-group {
+.fields {
+  display: flex;
+  gap: 12px;
+
+  mat-form-field {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .narrow {
+    flex: 0 0 140px;
+  }
+}
+
+.infant {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
   .fields {
-    display: flex;
-    flex-direction: row;
-
-    button,
-    mat-form-field {
-      flex: 1;
-      margin-right: 10px;
-    }
+    flex: 1;
   }
 }
 
-div.button-container {
-  mat-raised-button {
-    background: var(--colour-white-20, rgba(255, 255, 255, 0.20));
-    width: 80px;
-    margin: 6px;
+mat-error, .error {
+  color: #ffd7d1;
+}
 
-    &.selected {
-      background: #FFFFFF;
-      color: #204232;
-    }
-  }
+.error {
+  font-size: 14px;
+}
+
+a {
+  color: white;
+}
+
+button[mat-button] {
+  color: white;
+}
+
+mat-checkbox {
+  --mat-checkbox-label-text-color: white;
+  --mat-checkbox-label-text-size: 16px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.primary {
+  background: white;
+  color: #204232;
+  border-radius: 0;
+  font-size: 16px;
+  padding: 16px 20px;
+  height: auto;
 }
 
 @media (max-width: 600px) {
-  .form-group {
-    .fields {
-      flex-direction: column;
+  .fields {
+    flex-direction: column;
+    gap: 0;
+
+    .narrow {
+      flex-basis: auto;
     }
+  }
+}
+
+@media print {
+  .no-print {
+    display: none;
   }
 }
