@@ -1,6 +1,7 @@
 import {PaymentRequest} from './models';
 
-const dateTime = new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short'});
+/** Always UK time, the club's, whatever the computer's time zone (as the report and the emails). */
+const dateTime = new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London'});
 
 export function formatDate(iso: string | null): string {
   return iso ? dateTime.format(new Date(iso)) : '';

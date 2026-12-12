@@ -137,7 +137,12 @@ final class RequestsController
             [$from, $to, $mode] = $this->reportParams($request);
             $report = new Report($this->service()->repository());
             // The on-screen list of the period's payments and refunds (no member emails, as in the CSV).
-            return $report->summary($from, $to, $mode) + ['transactions' => $report->transactions($from, $to, $mode)];
+            $rows = array_map(
+                // Stored as UTC without a zone: send ISO 8601, so the browser does not read it as local time.
+                static fn (array $t): array => ['at' => gmdate('c', (int) strtotime($t['at'] . ' UTC'))] + $t,
+                $report->transactions($from, $to, $mode)
+            );
+            return $report->summary($from, $to, $mode) + ['transactions' => $rows];
         });
     }
 

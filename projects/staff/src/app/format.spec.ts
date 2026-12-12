@@ -1,7 +1,12 @@
-import {eventLabel, isWarningEvent, statusClass, statusLabel} from './format';
+import {eventLabel, formatDate, isWarningEvent, statusClass, statusLabel} from './format';
 import {request} from './testing';
 
 describe('format', () => {
+  it('shows times in UK time, whatever the computer\'s time zone', () => {
+    expect(formatDate('2026-12-12T16:50:28+00:00')).toContain('16:50'); // winter: GMT
+    expect(formatDate('2026-07-01T16:50:28+00:00')).toContain('17:50'); // summer: BST
+  });
+
   it('labels an unconfirmed request differently from one being created', () => {
     expect(statusLabel(request({status: 'creating', unconfirmed: true}))).not.toBe(statusLabel(request({status: 'creating'})));
     expect(statusClass(request({status: 'creating', unconfirmed: true}))).toContain('unconfirmed');

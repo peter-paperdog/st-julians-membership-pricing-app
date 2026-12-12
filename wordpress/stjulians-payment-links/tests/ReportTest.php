@@ -104,6 +104,7 @@ final class ReportTest extends TestCase
             $this->assertCount(1, $listed, 'the screen lists the period\'s payments');
             $this->assertSame('Payment', $listed[0]['kind']);
             $this->assertIsInt($listed[0]['request_id']);
+            $this->assertMatchesRegularExpression('/T\d\d:\d\d:\d\d\+00:00$/', $listed[0]['at'], 'ISO 8601 in UTC');
             $this->assertStringNotContainsString('@', wp_json_encode($listed), 'no member email addresses');
 
             $export = $this->rest('/reports/export', $params)->get_data();
